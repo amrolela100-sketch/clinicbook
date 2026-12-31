@@ -124,6 +124,8 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
       email?: string;
       password?: string;
       confirmPassword?: string;
+      phone?: string;
+      clinicName?: string;
     } = {};
     if (!fullName.trim()) errors.fullName = 'أدخل اسمك الكامل.';
     if (!email) errors.email = 'أدخل بريدك الإلكتروني.';
