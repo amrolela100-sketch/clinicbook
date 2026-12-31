@@ -94,7 +94,10 @@ test.describe('Auth Flow, Role Grid, Password Toggles & Navigation Redirection',
     );
     await expect(page).toHaveURL(/\/register-clinic\?onboarding=1/);
 
-    // Verify onboarding form loaded and prefilled email
+    // Verify onboarding form loaded and prefilled email. The form is a controlled
+    // component, so wait for the hydrated app before typing: filling the
+    // server-rendered markup loses the values when hydration replaces it.
+    await loaded(page);
     await expect(page.locator('.onboarding-intro')).toBeVisible();
     await expect(page.getByLabel('اسم المركز أو العيادة')).toBeVisible();
 
@@ -102,6 +105,7 @@ test.describe('Auth Flow, Role Grid, Password Toggles & Navigation Redirection',
     await page.getByLabel('اسم المركز أو العيادة').fill('مركز الأمل الطبي');
     await page.getByLabel('الحي').fill('القصاع');
     await page.getByLabel('هاتف المركز').fill('+963 11 223 3445');
+    await page.getByLabel('عنوان المركز (الشارع والبناء)').fill('شارع بغداد، بناء ١٢');
     await page.getByRole('button', { name: 'الخطوة التالية' }).click();
 
     // The first doctor email defaults to the owner email, but supports a separate invitation.
