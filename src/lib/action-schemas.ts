@@ -130,10 +130,10 @@ export const subscriptionSchema = z.object({
 export const referenceSchema = z.object({ name: text, type: z.enum(['city', 'specialty']) });
 
 /**
- * Clinic onboarding. The field rules are shared; the tier rule is not: the
- * Supabase path accepts `solo_starter` only, the demo path also accepts
- * `clinic_pro`. That difference predates this file and is left as it was -
- * see the audit report; changing it would change what production accepts.
+ * Clinic onboarding. Both backends accept the same tiers: a clinic owner who
+ * picks Clinic Pro must be able to onboard on the live site, not only in the
+ * demo. `enterprise` is deliberately absent - it is sold by the team, not
+ * self-served.
  */
 const onboardingFields = {
   name: text,
@@ -150,9 +150,4 @@ const onboardingFields = {
 export const onboardingSchema = z.object({
   ...onboardingFields,
   tier: z.enum(['solo_starter', 'clinic_pro']),
-});
-
-export const onboardingSoloSchema = z.object({
-  ...onboardingFields,
-  tier: z.literal('solo_starter'),
 });

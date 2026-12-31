@@ -15,7 +15,7 @@ import {
   verifySchema,
   subscriptionSchema,
   referenceSchema,
-  onboardingSoloSchema,
+  onboardingSchema,
 } from '../action-schemas';
 import { randomUUID } from 'node:crypto';
 import type { User, ActionResult } from '../types';
@@ -94,7 +94,7 @@ export async function executeSupabaseAction(
     }
 
     case 'onboard': {
-      const b = onboardingSoloSchema.parse(payload);
+      const b = onboardingSchema.parse(payload);
 
       if (user.organizationId) {
         throw new SupabaseActionError('تم إنشاء المركز مسبقاً.', 409, 'ALREADY_EXISTS');
