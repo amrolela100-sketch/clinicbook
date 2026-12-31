@@ -84,8 +84,9 @@ test.describe('Auth Flow, Role Grid, Password Toggles & Navigation Redirection',
     await passwordInputs.nth(0).fill('ownerSecret123');
     await passwordInputs.nth(1).fill('ownerSecret123');
 
-    // Submit
-    await page.getByRole('button', { name: 'إنشاء حساب' }).click();
+    // Submit. A clinic owner gets the role-specific label, so the button they press
+    // says what happens next.
+    await page.getByRole('button', { name: 'إنشاء الحساب ومتابعة بيانات المركز' }).click();
 
     // Wait for redirect to /register-clinic?onboarding=1
     await page.waitForURL(
