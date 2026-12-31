@@ -26,7 +26,7 @@ import { Button } from './ui/button';
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export function Login({ demoMode = false }: { demoMode?: boolean }) {
-  const { login, signup, requestPasswordReset } = useApp();
+  const { login, signup, requestPasswordReset, signupError, clearSignupError } = useApp();
   const [mode, setMode] = useState<'signin' | 'signup' | 'reset'>('signin');
   const [busy, setBusy] = useState(false);
   const [demoBusy, setDemoBusy] = useState('');
@@ -587,6 +587,14 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
                       ? 'إنشاء الحساب ومتابعة بيانات المركز'
                       : 'إنشاء حساب'}
                 </Button>
+                {signupError && (
+                  <div className="notice" role="alert" style={{ marginTop: 12 }}>
+                    <p>{signupError.message}</p>
+                    <button type="button" className="text-link" onClick={clearSignupError}>
+                      إخفاء
+                    </button>
+                  </div>
+                )}
               </form>
             </>
           )}

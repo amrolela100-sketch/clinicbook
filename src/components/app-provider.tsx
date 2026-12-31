@@ -84,6 +84,8 @@ interface AppContext {
     destination?: string,
   ) => Promise<boolean>;
   logout: () => Promise<void>;
+  signupError: { code?: string; message?: string } | null;
+  clearSignupError: () => void;
   requestPasswordReset: (email: string) => Promise<boolean>;
   setNewPassword: (password: string) => Promise<boolean>;
 }
@@ -245,6 +247,9 @@ export function AppProvider({
         return true;
       }
       if (!j.success) {
+        // Kept on screen, not only in a toast: a message the person has to act on
+        // should not disappear before they have read it.
+        setSignupError({ code: j.code, message: j.error ?? 'تعذر إنشاء الحساب.' });
         toast(j.error ?? 'تعذر إنشاء الحساب.', true);
         return false;
       }
@@ -279,6 +284,8 @@ export function AppProvider({
       return false;
     }
   };
+  const [signupError, setSignupError] = useState<{ code?: string; message?: string } | null>(null);
+  const clearSignupError = () => setSignupError(null);
   const requestPasswordReset = async (email: string) => {
     try {
       const r = await fetch('/api/session', {
@@ -341,6 +348,8 @@ export function AppProvider({
         logout,
         requestPasswordReset,
         setNewPassword,
+        signupError,
+        clearSignupError,
       }}
     >
       {/* Server HTML may be visible before its client event handlers are ready. */}

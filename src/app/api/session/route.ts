@@ -247,6 +247,21 @@ export async function POST(request: Request) {
         });
 
         if (error) {
+          // Supabase's own sender allows two messages an hour, and every signup
+          // with email confirmation on spends one. When that cap is hit the person
+          // cannot do anything about "try again later", so say what happened, that
+          // no account was created, and what actually works.
+          if (/email rate limit|rate limit exceeded|too many requests/i.test(error.message)) {
+            return NextResponse.json(
+              {
+                success: false,
+                code: 'EMAIL_RATE_LIMIT',
+                error:
+                  'لم نتمكن من إرسال رسالة تأكيد الحساب: وصلنا حد الرسائل المسموح لهذه الساعة. لم يُنشأ حسابك. جرّب بعد نحو ساعة، أو اطلب من عيادتك أن ترسل لك دعوة (الدعوات لا تمر بهذا الحد)، أو استخدم «نسيت كلمة المرور» إن كان لديك حساب سابق.',
+              },
+              { status: 422 },
+            );
+          }
           return NextResponse.json(
             { success: false, error: translateAuthError(error.message) },
             { status: 422 },
