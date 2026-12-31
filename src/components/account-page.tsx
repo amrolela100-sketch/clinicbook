@@ -1,9 +1,7 @@
 'use client';
 import Link from 'next/link';
-import { LogOut } from 'lucide-react';
 import { useApp } from './app-provider';
 import { Avatar, Loading, PageHeading } from './shared';
-import { Button } from './ui/button';
 
 const ROLE_LABELS: Record<string, string> = {
   patient: 'مريض',
@@ -14,7 +12,7 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 export function AccountPage() {
-  const { data, logout } = useApp();
+  const { data } = useApp();
   const user = data?.user;
   if (!user) return <Loading />;
   const roleLabel = ROLE_LABELS[user.role] ?? user.role;
@@ -52,16 +50,13 @@ export function AccountPage() {
         <p className="muted" style={{ marginTop: 22, fontSize: 12 }}>
           تعديل الاسم أو البريد الإلكتروني غير متاح من هنا بعد. راسل إدارة المنصة إن احتجت تغييره.
         </p>
-        <div style={{ display: 'flex', gap: 10, marginTop: 18, flexWrap: 'wrap' }}>
-          {user.role === 'patient' && (
+        {user.role === 'patient' && (
+          <div style={{ display: 'flex', gap: 10, marginTop: 18, flexWrap: 'wrap' }}>
             <Link href="/my-appointments" className="btn btn-outline">
               مواعيدي
             </Link>
-          )}
-          <Button variant="outline" onClick={logout}>
-            <LogOut size={16} /> تسجيل الخروج
-          </Button>
-        </div>
+          </div>
+        )}
       </section>
     </div>
   );

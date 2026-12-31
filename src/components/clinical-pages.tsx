@@ -16,7 +16,6 @@ import {
   Star,
   X,
   Palmtree,
-  LogOut,
 } from 'lucide-react';
 import { useApp } from './app-provider';
 import {
@@ -739,7 +738,7 @@ export function Prescription({
   );
 }
 export function MyAppointments() {
-  const { data, act, logout } = useApp();
+  const { data, act } = useApp();
   const [tab, setTab] = useState('upcoming'),
     [review, setReview] = useState<Appointment | null>(null),
     [rating, setRating] = useState(5),
@@ -766,15 +765,6 @@ export function MyAppointments() {
             <Plus size={18} />
             احجز موعدًا جديدًا
           </Link>
-          <button
-            type="button"
-            className="btn btn-outline"
-            onClick={logout}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-          >
-            <LogOut size={16} />
-            تسجيل الخروج
-          </button>
         </div>
       </PageHeading>
       <div className="patient-tabs">
