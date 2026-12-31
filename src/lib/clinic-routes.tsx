@@ -174,9 +174,11 @@ export async function renderClinicRoute(route: string) {
   ) {
     const user = await currentUser();
     if (route === '/register-clinic') {
-      // Clinic registration requires authentication when Supabase is active
+      // Clinic registration requires authentication when Supabase is active.
+      // A logged-out clinic owner is sent to the sign-up tab itself, not back
+      // to a page that only bounces them here again.
       if (!demoEnabled() && isSupabaseConfigured() && !user) {
-        redirect('/login?next=/register-clinic');
+        redirect('/login?mode=signup&role=clinic_owner');
       }
     } else if (!user) {
       redirect(`/login?next=${encodeURIComponent(route)}`);

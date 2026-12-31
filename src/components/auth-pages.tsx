@@ -40,6 +40,15 @@ export function Login() {
     }
   }, []);
 
+  // A clinic owner arriving from a "register your clinic" call to action starts
+  // on the clinic sign-up form instead of the sign-in tab.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('mode') === 'signup') setMode('signup');
+    if (params.get('role') === 'clinic_owner') setSignUpRole('clinic_owner');
+  }, []);
+
   // Sign In fields
   const [signInEmail, setSignInEmail] = useState('');
   const [signInPassword, setSignInPassword] = useState('');
@@ -347,11 +356,12 @@ export function Login() {
           <p className="auth-bottom">
             هل تدير عيادة أو مركزًا طبيًا؟{' '}
             <Link
-              href={
-                nextParam
-                  ? `/register-clinic?next=${encodeURIComponent(nextParam)}`
-                  : '/register-clinic'
-              }
+              href="/login?mode=signup&role=clinic_owner"
+              onClick={(e) => {
+                e.preventDefault();
+                setMode('signup');
+                setSignUpRole('clinic_owner');
+              }}
             >
               ابدأ رحلتك معنا
             </Link>

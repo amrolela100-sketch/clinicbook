@@ -64,7 +64,7 @@ describe('File-route server guard interface', () => {
     routeMocks.demoEnabled.mockReturnValue(false);
     routeMocks.configured.mockReturnValue(true);
     await expect(renderClinicRoute('/register-clinic')).rejects.toThrow(
-      'REDIRECT:/login?next=/register-clinic',
+      'REDIRECT:/login?mode=signup&role=clinic_owner',
     );
   });
 
