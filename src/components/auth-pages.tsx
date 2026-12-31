@@ -1056,9 +1056,51 @@ export function ResetPassword() {
   const [show, setShow] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // A recovery link arrives with its tokens in the URL fragment, which the server
+  // never sees. Until they are exchanged for a session, saving a password would
+  // fail with "expired link" no matter what the person typed.
+  const [linkState, setLinkState] = useState<'idle' | 'opening' | 'ready' | 'invalid'>('idle');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const accessToken = hash.get('access_token');
+    const refreshToken = hash.get('refresh_token');
+    if (!accessToken || !refreshToken) {
+      setLinkState('ready');
+      return;
+    }
+    setLinkState('opening');
+    void (async () => {
+      try {
+        const r = await fetch('/api/session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode: 'recover', accessToken, refreshToken }),
+        });
+        const j = await r.json();
+        if (!r.ok || !j.success) {
+          setLinkState('invalid');
+          setError(j.error ?? 'انتهت صلاحية الرابط. اطلب رابط استعادة جديداً.');
+          return;
+        }
+        // The tokens have served their purpose; keep them out of the address bar.
+        window.history.replaceState(null, '', window.location.pathname);
+        setLinkState('ready');
+      } catch {
+        setLinkState('invalid');
+        setError('تعذر فتح رابط الاستعادة الآن. حاول بعد قليل.');
+      }
+    })();
+  }, []);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (linkState === 'opening') return;
+    if (linkState === 'invalid') {
+      setError('انتهت صلاحية الرابط. اطلب رابط استعادة جديداً من صفحة الدخول.');
+      return;
+    }
     if (password.length < 6) {
       setError('كلمة المرور يجب أن تكون 6 خانات على الأقل.');
       return;
@@ -1092,6 +1134,16 @@ export function ResetPassword() {
             تعرفها وحدك.
           </h1>
           <p>بعد الحفظ تدخل مباشرة إلى حسابك.</p>
+          {linkState === 'opening' && <p className="muted">جارٍ التحقق من الرابط…</p>}
+          {linkState === 'invalid' && (
+            <p className="muted">
+              هذا الرابط لم يعد صالحاً.{' '}
+              <Link href="/login" className="text-link">
+                اطلب رابطاً جديداً
+              </Link>
+              .
+            </p>
+          )}
           <form onSubmit={submit} noValidate>
             <Field label="كلمة المرور الجديدة">
               <div className="input-icon" dir="ltr">
@@ -1137,7 +1189,12 @@ export function ResetPassword() {
                 {error}
               </small>
             )}
-            <Button className="full-width" variant="default" type="submit" disabled={busy}>
+            <Button
+              className="full-width"
+              variant="default"
+              type="submit"
+              disabled={busy || linkState === 'opening' || linkState === 'invalid'}
+            >
               {busy ? <LoaderCircle className="spin" size={17} /> : <Check size={17} />}
               {busy ? 'جارٍ الحفظ...' : 'حفظ كلمة المرور'}
             </Button>

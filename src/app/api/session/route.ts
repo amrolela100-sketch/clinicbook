@@ -15,7 +15,9 @@ import { RATE_LIMIT_CONFIGS } from '@/lib/rate-limit';
 import { limitHttpRequest } from '@/lib/http-rate-limit';
 
 const sessionSchema = z.object({
-  mode: z.enum(['signin', 'signup', 'reset', 'update-password']).optional(),
+  mode: z.enum(['signin', 'signup', 'reset', 'update-password', 'recover']).optional(),
+  accessToken: z.string().min(10).optional(),
+  refreshToken: z.string().min(4).optional(),
   role: z.string().optional(),
   email: z.string().email().optional(),
   password: z.string().min(6).optional(),
@@ -59,7 +61,8 @@ export async function POST(request: Request) {
     );
   }
 
-  const { mode, role, email, password, fullName, phone, intent } = parsed.data;
+  const { mode, role, email, password, fullName, phone, intent, accessToken, refreshToken } =
+    parsed.data;
   const isExplicitDemo =
     process.env.NODE_ENV !== 'production' &&
     process.env.CLINICBOOK_MODE === 'demo' &&
@@ -143,6 +146,39 @@ export async function POST(request: Request) {
       console.error('Supabase password reset error:', e);
       return NextResponse.json(
         { success: false, error: 'تعذر إرسال رابط الاستعادة الآن. حاول بعد قليل.' },
+        { status: 503 },
+      );
+    }
+  }
+
+  // A recovery link carries its tokens in the URL fragment, which never reaches
+  // the server. The reset page posts them here so they become a real session
+  // before it offers to save a new password.
+  if (mode === 'recover') {
+    if (!accessToken || !refreshToken) {
+      return NextResponse.json(
+        { success: false, error: 'رابط الاستعادة غير مكتمل. اطلب رابطاً جديداً.' },
+        { status: 400 },
+      );
+    }
+    try {
+      const { createSupabaseServer } = await import('@/lib/supabase/server');
+      const client = await createSupabaseServer();
+      const { error } = await client.auth.setSession({
+        access_token: accessToken,
+        refresh_token: refreshToken,
+      });
+      if (error) {
+        return NextResponse.json(
+          { success: false, error: 'انتهت صلاحية الرابط. اطلب رابط استعادة جديداً.' },
+          { status: 401 },
+        );
+      }
+      return NextResponse.json({ success: true });
+    } catch (e) {
+      console.error('Supabase recovery session error:', e);
+      return NextResponse.json(
+        { success: false, error: 'تعذر فتح رابط الاستعادة الآن. حاول بعد قليل.' },
         { status: 503 },
       );
     }
