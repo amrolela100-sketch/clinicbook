@@ -68,7 +68,12 @@ interface AppContext {
   error: string;
   refresh: () => Promise<void>;
   toast: (message: string, error?: boolean) => void;
-  act: (action: string, payload: unknown, message?: string) => Promise<boolean>;
+  act: (
+    action: string,
+    payload: unknown,
+    message?: string,
+    onData?: (data: unknown) => void,
+  ) => Promise<boolean>;
   login: (
     roleOrCredentials: string | { email: string; password: string },
     destination?: string,
@@ -152,7 +157,12 @@ export function AppProvider({
   }, [refresh]);
   const updateUser = data?.user ?? null;
   useEffect(() => startAppDataRevalidation(updateUser, refresh), [refresh, updateUser]);
-  const act = async (action: string, payload: unknown, message = 'تم حفظ التغييرات بنجاح') => {
+  const act = async (
+    action: string,
+    payload: unknown,
+    message = 'تم حفظ التغييرات بنجاح',
+    onData?: (data: unknown) => void,
+  ) => {
     try {
       const r = await fetch('/api/actions', {
         method: 'POST',
@@ -164,6 +174,7 @@ export function AppProvider({
         toast(j.error ?? 'تعذر إتمام الإجراء.', true);
         return false;
       }
+      if (onData) onData(j.data);
       toast(message);
       await refresh();
       return true;

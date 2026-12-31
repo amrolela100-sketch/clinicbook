@@ -436,6 +436,85 @@ describe('Full-Stack Audit Remediations Suite (REM-01 through REM-09)', () => {
     expect(adminCalls.some((c) => c.fn === 'rpc.provision_team_member_atomic')).toBe(true);
   });
 
+  it('keeps the clinic when the first doctor invitation cannot be sent', async () => {
+    const owner: User = {
+      id: 'owner-mail-capped',
+      name: 'د. سامر الحلبي',
+      email: 'owner@cap.test',
+      role: 'clinic_owner',
+    };
+    mockInviteUserResult = {
+      data: { user: null },
+      error: { message: 'email rate limit exceeded' },
+    };
+    mockAdminRpcResponses['onboard_organization_atomic'] = {
+      data: [{ organization_id: 'org-cap-1', clinic_id: 'clinic-cap-1' }],
+      error: null,
+    };
+
+    const res = await executeSupabaseAction(owner, 'onboard', {
+      name: 'عيادة الاختبار',
+      city: 'دمشق',
+      district: 'المزة',
+      phone: '011-5550101',
+      doctorName: 'د. زميل',
+      email: 'colleague@cap.test',
+      license: 'SY-CAP-1',
+      tier: 'solo_starter',
+    });
+
+    // The cap is a mail problem, not a reason to lose the clinic.
+    expect(res.success).toBe(true);
+    if (res.success) {
+      expect(res.data).toMatchObject({
+        id: 'org-cap-1',
+        clinicId: 'clinic-cap-1',
+        inviteWarning: { email: 'colleague@cap.test', code: 'INVITE_FAILED' },
+      });
+    }
+    const call = adminCalls.filter((c) => c.fn === 'rpc.onboard_organization_atomic').pop();
+    const args = call?.args as Record<string, unknown>;
+    // No invited account exists, so the first doctor row belongs to the owner.
+    expect(args.p_doctor_user_id).toBeNull();
+    expect(args.p_doctor_email).toBe('owner@cap.test');
+    expect(args.p_doctor_name).toBe('د. سامر الحلبي');
+    expect(adminCalls.some((c) => c.fn === 'rpc.discard_pending_invitation')).toBe(false);
+  });
+
+  it('never invites the owner to their own clinic', async () => {
+    const owner: User = {
+      id: 'owner-self',
+      name: 'د. لينا قصار',
+      email: 'owner@self.test',
+      role: 'clinic_owner',
+    };
+    mockAdminRpcResponses['onboard_organization_atomic'] = {
+      data: [{ organization_id: 'org-self-1', clinic_id: 'clinic-self-1' }],
+      error: null,
+    };
+
+    const res = await executeSupabaseAction(owner, 'onboard', {
+      name: 'عيادة د. لينا',
+      city: 'دمشق',
+      district: 'أبو رمانة',
+      phone: '011-7770101',
+      doctorName: 'د. لينا قصار',
+      email: 'Owner@Self.test',
+      license: 'SY-SELF-1',
+      tier: 'solo_starter',
+    });
+
+    expect(res.success).toBe(true);
+    if (res.success) {
+      expect(res.data).toEqual({ id: 'org-self-1', clinicId: 'clinic-self-1' });
+    }
+    expect(adminCalls.some((c) => c.fn === 'inviteUserByEmail')).toBe(false);
+    const args = adminCalls.filter((c) => c.fn === 'rpc.onboard_organization_atomic').pop()
+      ?.args as Record<string, unknown> | undefined;
+    expect(args?.p_doctor_user_id).toBeNull();
+    expect(args?.p_doctor_email).toBe('owner@self.test');
+  });
+
   it('REM-04: requires an active profile and ignores metadata roles when resolving currentUser()', async () => {
     mockAuthUser = {
       id: 'forged-user-1',

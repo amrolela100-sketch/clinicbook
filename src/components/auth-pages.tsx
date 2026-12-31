@@ -706,7 +706,8 @@ export function Onboarding() {
   const specialtyOptions = fromDirectory.length > 0 ? fromDirectory : DEFAULT_SPECIALTIES;
   const [step, setStep] = useState(1),
     [busy, setBusy] = useState(false),
-    [done, setDone] = useState(false);
+    [done, setDone] = useState(false),
+    [inviteNotice, setInviteNotice] = useState<string | null>(null);
   const [form, setForm] = useState({
     name: '',
     city: 'دمشق',
@@ -758,7 +759,11 @@ export function Onboarding() {
       return;
     }
     setBusy(true);
-    if (await act('onboard', form, 'تم إنشاء المركز وإرسال طلب الاعتماد')) setDone(true);
+    const created = await act('onboard', form, 'تم إنشاء المركز وإرسال طلب الاعتماد', (result) => {
+      const warning = (result as { inviteWarning?: { email?: string } } | null)?.inviteWarning;
+      setInviteNotice(warning?.email ?? null);
+    });
+    if (created) setDone(true);
     setBusy(false);
   }
   // A patient who opens this page is not looking at their own account page: they
@@ -836,6 +841,12 @@ export function Onboarding() {
               تم حفظ بيانات مركزك بنجاح وأُرسلت للمراجعة والاعتماد. يمكنك الآن البدء في تهيئة مساحة
               عملك وإدارة العيادة.
             </p>
+            {inviteNotice && (
+              <p className="muted">
+                مركزك جاهز، لكننا لم نتمكن من إرسال دعوة إلى {inviteNotice} الآن. أضفه إلى الفريق من
+                مساحة العمل عندما يعود الإرسال.
+              </p>
+            )}
             <Link href="/workspace/dashboard" className="btn btn-primary full-width">
               انتقل لمساحة العمل <ArrowLeft size={18} />
             </Link>

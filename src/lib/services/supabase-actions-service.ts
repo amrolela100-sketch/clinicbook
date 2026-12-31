@@ -122,6 +122,10 @@ export async function executeSupabaseAction(
         | undefined;
 
       let dedicatedDoctorId: string | null = null;
+      // A failed invitation is a recoverable fact, never a reason to lose the clinic.
+      // The organization, its branch, its subscription and a doctor row are created
+      // either way; the invitation can be retried from the team page once mail flows.
+      let inviteWarning: { email: string; code: string } | null = null;
       if (isSeparateDoctorEmail) {
         const { data: existingDoctorAccount, error: accountLookupErr } = await adminClient
           .from('users')
@@ -135,37 +139,33 @@ export async function executeSupabaseAction(
           throw new SupabaseActionError('البريد الإلكتروني مستخدم مسبقاً.', 409, 'EMAIL_EXISTS');
         }
         if (typeof adminAuth?.inviteUserByEmail !== 'function') {
-          throw new SupabaseActionError(
-            'خدمة دعوة الطبيب الأول غير متاحة في إعدادات المصادقة الحالية.',
-            501,
-            'INVITE_UNAVAILABLE',
-          );
-        }
-
-        const redirectBase = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, '');
-        const { data: invited, error: inviteErr } = await adminAuth.inviteUserByEmail(
-          b.email.trim().toLowerCase(),
-          {
-            data: {
-              full_name: cleanedDoctorName,
-              invited_by: user.id,
-              invitation_purpose: 'clinic_onboarding',
-            },
-            ...(redirectBase ? { redirectTo: `${redirectBase}/auth/callback` } : {}),
-          },
-        );
-        if (inviteErr || !invited?.user?.id) {
           console.error(
-            '[Onboard Doctor Invitation Error]:',
-            inviteErr?.message || 'Missing invited user',
+            '[Onboard Doctor Invitation Error]: invitations unavailable in auth config',
           );
-          throw new SupabaseActionError(
-            'تعذر إرسال دعوة آمنة إلى الطبيب الأول. تحقق من إعدادات البريد ثم أعد المحاولة.',
-            502,
-            'INVITE_FAILED',
+          inviteWarning = { email: b.email.trim(), code: 'INVITE_UNAVAILABLE' };
+        } else {
+          const redirectBase = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, '');
+          const { data: invited, error: inviteErr } = await adminAuth.inviteUserByEmail(
+            b.email.trim().toLowerCase(),
+            {
+              data: {
+                full_name: cleanedDoctorName,
+                invited_by: user.id,
+                invitation_purpose: 'clinic_onboarding',
+              },
+              ...(redirectBase ? { redirectTo: `${redirectBase}/auth/callback` } : {}),
+            },
           );
+          if (inviteErr || !invited?.user?.id) {
+            console.error(
+              '[Onboard Doctor Invitation Error]:',
+              inviteErr?.message || 'Missing invited user',
+            );
+            inviteWarning = { email: b.email.trim(), code: 'INVITE_FAILED' };
+          } else {
+            dedicatedDoctorId = invited.user.id;
+          }
         }
-        dedicatedDoctorId = invited.user.id;
       }
 
       const cleanupDedicatedDoctorAuth = async () => {
@@ -200,8 +200,10 @@ export async function executeSupabaseAction(
         p_license: b.license,
         p_tier: b.tier,
         p_doctor_user_id: dedicatedDoctorId,
-        p_doctor_email: isSeparateDoctorEmail ? b.email.trim() : user.email,
-        p_doctor_name: cleanedDoctorName,
+        // Without an invited account the first doctor row belongs to the owner, so the
+        // clinic still exists and the owner can add the colleague later.
+        p_doctor_email: dedicatedDoctorId ? b.email.trim() : user.email,
+        p_doctor_name: dedicatedDoctorId ? cleanedDoctorName : user.name || b.name,
         p_specialty_name: b.specialty ?? null,
         p_address: b.address ?? null,
       });
@@ -252,7 +254,11 @@ export async function executeSupabaseAction(
 
       return {
         success: true,
-        data: { id: row.organization_id, clinicId: row.clinic_id },
+        data: {
+          id: row.organization_id,
+          clinicId: row.clinic_id,
+          ...(inviteWarning ? { inviteWarning } : {}),
+        },
       };
     }
 
