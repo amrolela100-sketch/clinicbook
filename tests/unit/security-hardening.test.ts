@@ -386,7 +386,7 @@ describe('Security & Production Hardening Regression Suite', () => {
       }
     });
 
-    it('logs error when Supabase signup public.users upsert sync fails instead of failing silently', async () => {
+    it('refuses to report success when the signup profile write fails', async () => {
       process.env.CLINICBOOK_MODE = 'production';
       process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.supabase.co';
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon-key';
@@ -410,9 +410,13 @@ describe('Security & Production Hardening Regression Suite', () => {
             }),
           }),
         );
-        expect(res.status).toBe(200);
-        const body = (await res.json()) as { success: boolean };
-        expect(body.success).toBe(true);
+        // The account exists in auth but has no usable profile, so this must not
+        // come back as a clean signup: the person would otherwise be told they
+        // registered and then be unable to use the product.
+        expect(res.status).toBe(500);
+        const body = (await res.json()) as { success: boolean; accountCreated?: boolean };
+        expect(body.success).toBe(false);
+        expect(body.accountCreated).toBe(true);
         expect(errSpy).toHaveBeenCalledWith('Supabase signup public.users sync error:', {
           message: 'rls upsert failure',
         });
