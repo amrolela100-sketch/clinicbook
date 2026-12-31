@@ -594,6 +594,10 @@ export function SearchPage() {
       active = false;
     };
   }, [todayOnly, directory]);
+  const publishedDoctors = (data?.doctors ?? []).filter((d) => d.verified);
+  // "No doctors yet" and "nothing matches these filters" are different problems,
+  // and only the second one is the visitor's to fix.
+  const hasFilters = Boolean(city || specialty || district || query.trim() || todayOnly);
   const doctors = (data?.doctors ?? [])
     .filter(
       (d) =>
@@ -717,7 +721,11 @@ export function SearchPage() {
         <div>
           <div className="results-label">
             <strong>
-              {checking ? 'جارٍ فحص المواعيد…' : `${doctors.length} أطباء يناسبون بحثك`}
+              {checking
+                ? 'جارٍ فحص المواعيد…'
+                : !hasFilters && publishedDoctors.length === 0
+                  ? 'لا يوجد أطباء منشورون بعد'
+                  : `${doctors.length} أطباء يناسبون بحثك`}
             </strong>
             <span>اختر الرعاية التي تستحقها</span>
           </div>
@@ -727,7 +735,7 @@ export function SearchPage() {
                 <DoctorCard key={d.id} doctor={d} sizes={searchDoctorImageSizes} />
               ))}
             </div>
-          ) : (
+          ) : hasFilters ? (
             <Empty title="لم نجد طبيبًا بهذه الخيارات" text="جرّب مدينة أخرى أو وسّع نطاق التخصص.">
               <Button
                 variant="outline"
@@ -741,6 +749,15 @@ export function SearchPage() {
               >
                 عرض جميع الأطباء
               </Button>
+            </Empty>
+          ) : (
+            <Empty
+              title="لا يوجد أطباء منشورون بعد"
+              text="نعتمد أولى العيادات الآن. سيظهر الأطباء هنا فور نشرهم."
+            >
+              <Link href="/" className="btn btn-outline">
+                العودة للرئيسية
+              </Link>
             </Empty>
           )}
         </div>
