@@ -67,8 +67,8 @@ const resolvePublicDoctor = cache(async (doctorId: string): Promise<PublicDoctor
         city: found.city_name ?? 'دمشق',
         district: found.district ?? '',
         bio: found.bio_ar ?? '',
-        fee: Number(found.consultation_fee ?? 25),
-        rating: Number(found.rating_avg ?? 4.8),
+        fee: found.consultation_fee == null ? 0 : Number(found.consultation_fee),
+        rating: found.rating_avg == null ? 0 : Number(found.rating_avg),
         reviews: Number(found.reviews_count ?? 0),
       };
     }

@@ -92,11 +92,14 @@ function mapDoctorRow(
     clinic: d.clinic_name ?? 'العيادة الطبية',
     city: d.city_name ?? 'دمشق',
     district: d.district ?? 'وسط المدينة',
-    fee: Number(d.consultation_fee ?? 25),
-    followUpFee: Number(d.follow_up_fee ?? Math.round(Number(d.consultation_fee ?? 25) * 0.6)),
-    rating: Number(d.rating_avg ?? 4.8),
-    reviews: Number(d.reviews_count ?? 12),
-    experience: Number(d.years_of_experience ?? 10),
+    // Missing means missing: a doctor without a fee, a rating or a stated
+    // experience gets 0 here, and the UI hides a zero rather than showing an
+    // invented number. 0 is the absence marker, never a plausible-looking value.
+    fee: d.consultation_fee == null ? 0 : Number(d.consultation_fee),
+    followUpFee: d.follow_up_fee == null ? 0 : Number(d.follow_up_fee),
+    rating: d.rating_avg == null ? 0 : Number(d.rating_avg),
+    reviews: d.reviews_count == null ? 0 : Number(d.reviews_count),
+    experience: d.years_of_experience == null ? 0 : Number(d.years_of_experience),
     bio: d.bio_ar ?? '',
     color: '#e1eeeb',
     image: d.avatar_url ?? 'doctor-1.jpg',
@@ -246,18 +249,21 @@ export async function fetchSupabaseAppData(preResolvedUser?: User | null): Promi
       const cls = toArray<RawOrgClinic>((orgRow as Record<string, unknown>).clinics);
       const sub = subs[0];
       const cl = cls[0];
+      // An organization with no subscription row is not a paying clinic: it reads
+      // as unverified and unsubscribed (which keeps it out of public booking)
+      // instead of being dressed up as an approved Clinic Pro account.
       organization = {
         id: orgRow.id,
         name: orgRow.name,
-        city: 'دمشق',
-        district: cl?.district ?? 'وسط المدينة',
-        phone: cl?.phone ?? '011-2233445',
-        license: orgRow.tax_or_license_number ?? 'SY-MED-2026',
-        tier: (sub?.tier as 'solo_starter' | 'clinic_pro' | 'enterprise') ?? 'clinic_pro',
-        status: (orgRow.verification_status as 'approved' | 'pending' | 'rejected') ?? 'approved',
+        city: '',
+        district: cl?.district ?? '',
+        phone: cl?.phone ?? '',
+        license: orgRow.tax_or_license_number ?? '',
+        tier: (sub?.tier as 'solo_starter' | 'clinic_pro' | 'enterprise') ?? 'solo_starter',
+        status: (orgRow.verification_status as 'approved' | 'pending' | 'rejected') ?? 'pending',
         subscriptionStatus:
-          (sub?.status as 'active' | 'trialing' | 'past_due' | 'canceled') ?? 'active',
-        periodEnd: sub?.current_period_end ?? new Date(Date.now() + 30 * 86400000).toISOString(),
+          (sub?.status as 'active' | 'trialing' | 'past_due' | 'canceled') ?? 'canceled',
+        periodEnd: sub?.current_period_end ?? new Date(0).toISOString(),
         cancelHours: cl?.cancel_window_hours ?? 2,
         leadMinutes: cl?.min_lead_minutes ?? 60,
         pendingHours: 12,
@@ -403,7 +409,7 @@ export async function fetchSupabaseAppData(preResolvedUser?: User | null): Promi
           fee:
             a.fee_amount !== null && a.fee_amount !== undefined
               ? Number(a.fee_amount)
-              : (doc?.fee ?? 25),
+              : (doc?.fee ?? 0),
           payment:
             (a.payment_status as 'unpaid' | 'paid_cash' | 'paid_online' | 'refunded') || 'unpaid',
           expiresAt: a.expires_at ?? undefined,
@@ -470,7 +476,7 @@ export async function fetchSupabaseAppData(preResolvedUser?: User | null): Promi
             fee:
               a.fee_amount !== null && a.fee_amount !== undefined
                 ? Number(a.fee_amount)
-                : (doc?.fee ?? 25),
+                : (doc?.fee ?? 0),
             payment:
               (a.payment_status as 'unpaid' | 'paid_cash' | 'paid_online' | 'refunded') || 'unpaid',
             expiresAt: a.expires_at ?? undefined,
@@ -508,7 +514,7 @@ export async function fetchSupabaseAppData(preResolvedUser?: User | null): Promi
             fee:
               a.fee_amount !== null && a.fee_amount !== undefined
                 ? Number(a.fee_amount)
-                : (doc?.fee ?? 25),
+                : (doc?.fee ?? 0),
             payment:
               (a.payment_status as 'unpaid' | 'paid_cash' | 'paid_online' | 'refunded') || 'unpaid',
             expiresAt: a.expires_at ?? undefined,

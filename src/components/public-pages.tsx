@@ -546,9 +546,13 @@ export function DoctorCard({
           {d.city}، {d.district} · {d.clinic}
         </p>
         <div className="doctor-card-bottom">
-          <span>
-            <b>${d.fee.toLocaleString('en-US')}</b> <small>/ الكشفية</small>
-          </span>
+          {d.fee > 0 ? (
+            <span>
+              <b>${d.fee.toLocaleString('en-US')}</b> <small>/ الكشفية</small>
+            </span>
+          ) : (
+            <span className="muted">الكشفية تُحدَّد في العيادة</span>
+          )}
           <Link className="book-link" href={`/doctors/${d.id}`}>
             احجز موعدًا <ArrowLeft size={15} />
           </Link>
@@ -876,10 +880,12 @@ export function DoctorPage({ id }: { id: string }) {
                     {d.rating.toFixed(1)} <small>({d.reviews} تقييم مريض)</small>
                   </span>
                 )}
-                <span>
-                  <Stethoscope size={17} />
-                  {d.experience} سنة خبرة
-                </span>
+                {d.experience > 0 && (
+                  <span>
+                    <Stethoscope size={17} />
+                    {d.experience} سنة خبرة
+                  </span>
+                )}
                 <span>
                   <MapPin size={17} />
                   {d.city}، {d.district}
@@ -943,12 +949,14 @@ export function DoctorPage({ id }: { id: string }) {
               <p>اختر يومًا وموعدًا يناسبك</p>
             </div>
           </div>
-          <div className="booking-price">
-            <span>قيمة الكشفية</span>
-            <strong>
-              {d.fee} <small>دولار</small>
-            </strong>
-          </div>
+          {d.fee > 0 && (
+            <div className="booking-price">
+              <span>قيمة الكشفية</span>
+              <strong>
+                {d.fee} <small>دولار</small>
+              </strong>
+            </div>
+          )}
           <div className="date-control">
             <strong>
               {new Date(date + 'T12:00:00Z').toLocaleDateString('ar-SY', {
@@ -1059,8 +1067,12 @@ export function DoctorPage({ id }: { id: string }) {
             </div>
             <Field label="نوع الزيارة">
               <select value={visit} onChange={(e) => setVisit(e.target.value)}>
-                <option value="first_visit">كشف جديد — {d.fee} دولار</option>
-                <option value="follow_up">مراجعة — {d.followUpFee} دولار</option>
+                <option value="first_visit">
+                  {d.fee > 0 ? `كشف جديد — ${d.fee} دولار` : 'كشف جديد'}
+                </option>
+                <option value="follow_up">
+                  {d.followUpFee > 0 ? `مراجعة — ${d.followUpFee} دولار` : 'مراجعة'}
+                </option>
               </select>
             </Field>
             <Field label="ملاحظات للطبيب (اختياري)">
