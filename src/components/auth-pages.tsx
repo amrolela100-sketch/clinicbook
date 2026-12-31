@@ -271,7 +271,7 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
                   </button>
                 </div>
                 {signUpRole === 'clinic_owner' && (
-                  <p className="muted">
+                  <p className="muted auth-role-hint">
                     بعد إنشاء الحساب: بيانات المركز والطبيب الأول والترخيص، في ثلاث خطوات قصيرة.
                   </p>
                 )}
