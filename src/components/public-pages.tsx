@@ -798,6 +798,12 @@ export function DoctorPage({ id }: { id: string }) {
   });
   async function book() {
     if (busy) return;
+    // A guest is sent to sign in and comes back to this doctor, so the intent is
+    // not lost; the server answers 401 for an expired session in the same way.
+    if (!data?.user) {
+      window.location.href = `/login?next=${encodeURIComponent(`/doctors/${id}`)}`;
+      return;
+    }
     setBusy(true);
     try {
       const r = await fetch('/api/appointments', {
@@ -807,6 +813,10 @@ export function DoctorPage({ id }: { id: string }) {
       });
       const j = await r.json();
       if (!j.success) {
+        if (r.status === 401) {
+          window.location.href = `/login?next=${encodeURIComponent(`/doctors/${id}`)}`;
+          return;
+        }
         toast(j.error, true);
         if (r.status === 409) {
           setOpen(false);
