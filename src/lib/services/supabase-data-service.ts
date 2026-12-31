@@ -95,11 +95,19 @@ function mapDoctorRow(
     // Missing means missing: a doctor without a fee, a rating or a stated
     // experience gets 0 here, and the UI hides a zero rather than showing an
     // invented number. 0 is the absence marker, never a plausible-looking value.
-    fee: d.consultation_fee == null ? 0 : Number(d.consultation_fee),
-    followUpFee: d.follow_up_fee == null ? 0 : Number(d.follow_up_fee),
-    rating: d.rating_avg == null ? 0 : Number(d.rating_avg),
-    reviews: d.reviews_count == null ? 0 : Number(d.reviews_count),
-    experience: d.years_of_experience == null ? 0 : Number(d.years_of_experience),
+    fee:
+      d.consultation_fee === null || d.consultation_fee === undefined
+        ? 0
+        : Number(d.consultation_fee),
+    followUpFee:
+      d.follow_up_fee === null || d.follow_up_fee === undefined ? 0 : Number(d.follow_up_fee),
+    rating: d.rating_avg === null || d.rating_avg === undefined ? 0 : Number(d.rating_avg),
+    reviews:
+      d.reviews_count === null || d.reviews_count === undefined ? 0 : Number(d.reviews_count),
+    experience:
+      d.years_of_experience === null || d.years_of_experience === undefined
+        ? 0
+        : Number(d.years_of_experience),
     bio: d.bio_ar ?? '',
     color: '#e1eeeb',
     image: d.avatar_url ?? 'doctor-1.jpg',

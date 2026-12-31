@@ -25,11 +25,18 @@ async function loadVerifiedDoctors(): Promise<Doctor[]> {
       clinic: String(d.clinic_name ?? 'العيادة الطبية'),
       city: String(d.city_name ?? 'دمشق'),
       district: String(d.district ?? ''),
-      fee: d.consultation_fee == null ? 0 : Number(d.consultation_fee),
-      followUpFee: d.follow_up_fee == null ? 0 : Number(d.follow_up_fee),
-      rating: d.rating_avg == null ? 0 : Number(d.rating_avg),
+      fee:
+        d.consultation_fee === null || d.consultation_fee === undefined
+          ? 0
+          : Number(d.consultation_fee),
+      followUpFee:
+        d.follow_up_fee === null || d.follow_up_fee === undefined ? 0 : Number(d.follow_up_fee),
+      rating: d.rating_avg === null || d.rating_avg === undefined ? 0 : Number(d.rating_avg),
       reviews: Number(d.reviews_count ?? 0),
-      experience: d.years_of_experience == null ? 0 : Number(d.years_of_experience),
+      experience:
+        d.years_of_experience === null || d.years_of_experience === undefined
+          ? 0
+          : Number(d.years_of_experience),
       bio: String(d.bio_ar ?? ''),
       color: '#e1eeeb',
       image: String(d.avatar_url ?? 'doctor-1.jpg'),
