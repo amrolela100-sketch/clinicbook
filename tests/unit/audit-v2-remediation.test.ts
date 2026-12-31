@@ -228,7 +228,7 @@ describe('Full-Stack Audit Pass #2 Remediation Suite (REM-V2-01..REM-V2-06)', ()
   });
 
   it('REM-V2-05: exposes operational /api/health, dynamic sitemap.xml, and privacy-aware robots.txt', async () => {
-    const healthRes = await healthGet();
+    const healthRes = await healthGet(new Request('http://localhost:3000/api/health'));
     expect(healthRes.status).toBe(200);
     expect(healthRes.headers.get('Cache-Control')).toContain('no-store');
     const body = (await healthRes.json()) as {
