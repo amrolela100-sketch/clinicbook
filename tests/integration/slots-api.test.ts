@@ -6,6 +6,7 @@ const slotMocks = vi.hoisted(() => ({
   slotsFor: vi.fn(),
 }));
 
+vi.mock('server-only', () => ({}));
 vi.mock('@/lib/auth/session', () => ({ demoEnabled: slotMocks.demoEnabled }));
 vi.mock('@/lib/services/supabase-booking-service', () => ({
   getSupabaseSlots: slotMocks.getSupabaseSlots,
