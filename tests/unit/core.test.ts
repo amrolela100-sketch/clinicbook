@@ -221,6 +221,22 @@ describe('tenant isolation', () => {
         'medical',
       ),
     ).toBe(false));
+  it('a solo owner who is the treating doctor can read their own notes', () =>
+    expect(
+      canAccess(
+        { id: 'doc-a', role: 'clinic_owner', organizationId: 'org-a' },
+        resource,
+        'medical',
+      ),
+    ).toBe(true));
+  it('a solo owner cannot read another doctor records in the same org', () =>
+    expect(
+      canAccess(
+        { id: 'owner', role: 'clinic_owner', organizationId: 'org-a' },
+        resource,
+        'medical',
+      ),
+    ).toBe(false));
   it('treating doctor can read clinical notes', () =>
     expect(
       canAccess({ id: 'doc-a', role: 'doctor', organizationId: 'org-a' }, resource, 'medical'),
