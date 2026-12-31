@@ -141,18 +141,14 @@ export async function POST(request: Request) {
           );
         }
 
-        // Email confirmation required (no session returned)
-        if (!data.session) {
-          return NextResponse.json({
-            success: true,
-            needsConfirmation: true,
-            error: 'تم إرسال رابط التأكيد إلى بريدك الإلكتروني.',
-          });
-        }
-
-        // Session obtained — ensure public.users record & immutable server app_metadata
+        // The profile row and the immutable app_metadata role must be written on
+        // BOTH signup endings. Writing them only after the confirmation branch is
+        // what made a clinic owner come out of signup as a patient: with email
+        // confirmation on there is no session yet, so the branch returned first and
+        // the trigger's default role ('patient') was the one that stuck.
         const userId = data.user!.id;
         const userRole: Role = effectiveIntent === 'clinic_owner' ? 'clinic_owner' : 'patient';
+        let profileReady = false;
         try {
           const { createSupabaseAdmin } = await import('@/lib/supabase/admin');
           const admin = createSupabaseAdmin();
@@ -164,22 +160,47 @@ export async function POST(request: Request) {
             role: userRole,
             status: 'active',
           });
-          if (syncErr) {
-            console.error('Supabase signup public.users sync error:', syncErr);
-          }
+          if (syncErr) throw new Error(syncErr.message);
           const adminAuth = admin.auth?.admin as
             | {
                 updateUserById?: (
                   id: string,
                   attrs: { app_metadata: Record<string, unknown> },
-                ) => Promise<unknown>;
+                ) => Promise<{ error?: { message?: string } | null } | undefined>;
               }
             | undefined;
           if (typeof adminAuth?.updateUserById === 'function') {
-            await adminAuth.updateUserById(userId, { app_metadata: { role: userRole } });
+            const { error: metaErr } = (await adminAuth.updateUserById(userId, {
+              app_metadata: { role: userRole },
+            })) ?? { error: null };
+            if (metaErr) throw new Error(metaErr.message ?? 'app_metadata update failed');
           }
+          profileReady = true;
         } catch (err) {
           console.error('Supabase signup public.users sync error:', err);
+        }
+
+        // A half-created account is never reported as success: the account exists in
+        // auth, but without its profile row the person cannot use the product.
+        if (!profileReady) {
+          return NextResponse.json(
+            {
+              success: false,
+              accountCreated: true,
+              error:
+                'تم إنشاء الحساب لكن تعذر تجهيز الملف الشخصي. جرّب تسجيل الدخول بعد قليل، وإن تكرر الخطأ تواصل مع الدعم.',
+            },
+            { status: 500 },
+          );
+        }
+
+        // Email confirmation required (no session returned yet)
+        if (!data.session) {
+          return NextResponse.json({
+            success: true,
+            needsConfirmation: true,
+            error: 'تم إرسال رابط التأكيد إلى بريدك الإلكتروني.',
+          });
         }
 
         const user: User = { id: userId, name: fullName, email, role: userRole };
