@@ -241,7 +241,11 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
                 <br />
                 تبدأ من حسابك.
               </h1>
-              <p>أنشئ حسابك لإدارة مواعيدك وسجلاتك الطبية.</p>
+              <p>
+                {signUpRole === 'clinic_owner'
+                  ? 'أنشئ حسابك، ثم نجهّز ملف المركز.'
+                  : 'أنشئ حسابك لإدارة مواعيدك وسجلاتك الطبية.'}
+              </p>
 
               <form onSubmit={handleSignUp} noValidate>
                 <div className="auth-role-grid" role="radiogroup" aria-label="نوع الحساب">
@@ -266,6 +270,11 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
                     <span>عيادة أو مركز طبي</span>
                   </button>
                 </div>
+                {signUpRole === 'clinic_owner' && (
+                  <p className="muted">
+                    بعد إنشاء الحساب: بيانات المركز والطبيب الأول والترخيص، في ثلاث خطوات قصيرة.
+                  </p>
+                )}
                 <Field label="الاسم الكامل">
                   <div className="input-icon">
                     <UserRound size={18} />
@@ -401,7 +410,11 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
                 </Field>
                 <Button className="full-width" variant="default" type="submit" disabled={busy}>
                   {busy ? <LoaderCircle className="spin" size={17} /> : <Check size={17} />}
-                  {busy ? 'جارٍ إنشاء الحساب...' : 'إنشاء حساب'}
+                  {busy
+                    ? 'جارٍ إنشاء الحساب...'
+                    : signUpRole === 'clinic_owner'
+                      ? 'إنشاء الحساب ومتابعة بيانات المركز'
+                      : 'إنشاء حساب'}
                 </Button>
               </form>
             </>
