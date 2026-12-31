@@ -956,7 +956,8 @@ export function AdminPage() {
                     <tr>
                       <th>المؤسسة</th>
                       <th>الباقة</th>
-                      <th>الحالة</th>
+                      <th>الاشتراك</th>
+                      <th>الاعتماد</th>
                       <th>نهاية الفترة</th>
                       <th>تفعيل / تمديد</th>
                     </tr>
@@ -971,6 +972,34 @@ export function AdminPage() {
                         <td>{plans.find((p) => p.key === o.tier)?.name}</td>
                         <td>
                           <Badge status={o.subscriptionStatus} />
+                        </td>
+                        <td>
+                          <div className="inline-actions">
+                            <Badge status={o.status === 'approved' ? 'approved' : 'pending'} />
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              type="button"
+                              disabled={busy}
+                              onClick={async () => {
+                                const next = o.status === 'approved' ? 'pending' : 'approved';
+                                setBusy(true);
+                                try {
+                                  await act(
+                                    'verify',
+                                    { id: o.id, status: next, reason: '' },
+                                    next === 'approved'
+                                      ? 'تم اعتماد المركز'
+                                      : 'أُعيد المركز إلى قائمة المراجعة وأُخفي أطباؤه من البحث',
+                                  );
+                                } finally {
+                                  setBusy(false);
+                                }
+                              }}
+                            >
+                              {o.status === 'approved' ? 'إلغاء الاعتماد' : 'اعتماد'}
+                            </Button>
+                          </div>
                         </td>
                         <td>{dateLabel(o.periodEnd)}</td>
                         <td>

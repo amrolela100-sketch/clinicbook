@@ -120,7 +120,8 @@ export const billingRequestSchema = z.object({
 
 export const verifySchema = z.object({
   id: text,
-  status: z.enum(['approved', 'rejected']),
+  // pending is the revoke path: an approved organization goes back to review.
+  status: z.enum(['approved', 'rejected', 'pending']),
   reason: z.string().max(500).default(''),
 });
 

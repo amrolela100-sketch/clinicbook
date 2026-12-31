@@ -42,6 +42,7 @@ const mockAdminRpcResponses: Record<
 > = {};
 const adminRpcCalls: Array<{ fn: string; args?: unknown }> = [];
 const serverFromTables: string[] = [];
+const tableOps: Array<{ table: string; op: string; payload?: unknown }> = [];
 const mockDeleteUser = vi.fn().mockResolvedValue({ data: { user: null }, error: null });
 const mockCreateUser = vi
   .fn()
@@ -68,8 +69,9 @@ function createTableBuilder(table: string) {
       const err = mockTableErrors[`${table}.insert`] ?? mockTableErrors[table] ?? null;
       return Promise.resolve({ error: err, data: null });
     }),
-    update: vi.fn().mockImplementation(() => {
+    update: vi.fn().mockImplementation((payload?: unknown) => {
       op = 'update';
+      tableOps.push({ table, op: 'update', payload });
       return builder;
     }),
     upsert: vi.fn().mockImplementation(() => {
@@ -158,6 +160,7 @@ describe('Supabase Actions Service Security & Validation', () => {
     serverRpcCalls.length = 0;
     adminRpcCalls.length = 0;
     serverFromTables.length = 0;
+    tableOps.length = 0;
     mockInviteUserResult = { data: { user: { id: 'new-user-id' } }, error: null };
     mockInviteUserByEmail.mockClear();
     mockCreateUser.mockClear();
@@ -899,6 +902,32 @@ describe('Supabase Actions Service Security & Validation', () => {
     if (res.success) {
       expect(res.data).toEqual({ id: 'org-1', status: 'approved' });
     }
+  });
+
+  it('revokes an approval: pending organization and its doctors leave the directory', async () => {
+    mockTableData['organizations'] = { id: 'org-1' };
+
+    const res = await executeSupabaseAction(superAdminUser, 'verify', {
+      id: 'org-1',
+      status: 'pending',
+    });
+
+    expect(res.success).toBe(true);
+    if (res.success) {
+      expect(res.data).toEqual({ id: 'org-1', status: 'pending' });
+    }
+    // Approval is what put the doctors in the public directory; revoking it takes
+    // them out again.
+    const unlist = tableOps.find((call) => call.table === 'doctors' && call.op === 'update');
+    expect(unlist?.payload).toMatchObject({ is_listed_publicly: false });
+  });
+
+  it('approving does not touch the doctors directory', async () => {
+    mockTableData['organizations'] = { id: 'org-1' };
+
+    await executeSupabaseAction(superAdminUser, 'verify', { id: 'org-1', status: 'approved' });
+
+    expect(tableOps.some((call) => call.table === 'doctors' && call.op === 'update')).toBe(false);
   });
 
   it('executes subscription activation successfully by super_admin', async () => {
