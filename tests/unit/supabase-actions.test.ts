@@ -922,12 +922,13 @@ describe('Supabase Actions Service Security & Validation', () => {
     expect(unlist?.payload).toMatchObject({ is_listed_publicly: false });
   });
 
-  it('approving does not touch the doctors directory', async () => {
+  it("approving puts the organization's approved doctors back in the directory", async () => {
     mockTableData['organizations'] = { id: 'org-1' };
 
     await executeSupabaseAction(superAdminUser, 'verify', { id: 'org-1', status: 'approved' });
 
-    expect(tableOps.some((call) => call.table === 'doctors' && call.op === 'update')).toBe(false);
+    const relist = tableOps.find((call) => call.table === 'doctors' && call.op === 'update');
+    expect(relist?.payload).toMatchObject({ is_listed_publicly: true });
   });
 
   it('executes subscription activation successfully by super_admin', async () => {

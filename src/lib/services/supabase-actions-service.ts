@@ -1276,18 +1276,21 @@ export async function executeSupabaseAction(
         }
         // An organization that is no longer approved must not keep its doctors in
         // the public directory: approval is what put them there.
-        if (b.status !== 'approved') {
-          const { error: unlistErr } = await adminClient
-            .from('doctors')
-            .update({ is_listed_publicly: false, updated_at: new Date().toISOString() })
-            .eq('organization_id', b.id);
-          if (unlistErr) {
-            throw new SupabaseActionError(
-              unlistErr.message || 'تعذر إخفاء أطباء المؤسسة من البحث.',
-              500,
-              'DB_ERROR',
-            );
-          }
+        const listable = b.status === 'approved';
+        const { error: doctorsErr } = await adminClient
+          .from('doctors')
+          .update({ is_listed_publicly: listable, updated_at: new Date().toISOString() })
+          .eq('organization_id', b.id)
+          .eq('verification_status', 'approved');
+        if (doctorsErr) {
+          throw new SupabaseActionError(
+            doctorsErr.message ||
+              (listable
+                ? 'تعذر إعادة أطباء المؤسسة إلى البحث.'
+                : 'تعذر إخفاء أطباء المؤسسة من البحث.'),
+            500,
+            'DB_ERROR',
+          );
         }
       }
 
