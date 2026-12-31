@@ -168,11 +168,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
             </Link>
           )}
           {data?.user ? (
-            data.user.role === 'patient' ? (
-              <Link href="/my-appointments" className="btn btn-outline">
-                <CalendarDays size={16} /> مواعيدي
-              </Link>
-            ) : (
+            data.user.role === 'patient' ? null : (
               <Link
                 href={data.user.role === 'super_admin' ? '/admin' : '/workspace/dashboard'}
                 className="btn btn-outline"
