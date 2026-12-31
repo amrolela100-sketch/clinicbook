@@ -169,40 +169,16 @@ export function PublicShell({ children }: { children: ReactNode }) {
           )}
           {data?.user ? (
             data.user.role === 'patient' ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Link href="/my-appointments" className="btn btn-outline">
-                  <CalendarDays size={16} /> مواعيدي
-                </Link>
-                <button
-                  type="button"
-                  onClick={logout}
-                  className="btn btn-outline"
-                  title="تسجيل الخروج"
-                  aria-label="تسجيل الخروج"
-                  style={{ padding: '8px 12px', minWidth: 'auto' }}
-                >
-                  <LogOut size={16} />
-                </button>
-              </div>
+              <Link href="/my-appointments" className="btn btn-outline">
+                <CalendarDays size={16} /> مواعيدي
+              </Link>
             ) : (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Link
-                  href={data.user.role === 'super_admin' ? '/admin' : '/workspace/dashboard'}
-                  className="btn btn-outline"
-                >
-                  مساحة العمل <ArrowUpLeft size={17} />
-                </Link>
-                <button
-                  type="button"
-                  onClick={logout}
-                  className="btn btn-outline"
-                  title="تسجيل الخروج"
-                  aria-label="تسجيل الخروج"
-                  style={{ padding: '8px 12px', minWidth: 'auto' }}
-                >
-                  <LogOut size={16} />
-                </button>
-              </div>
+              <Link
+                href={data.user.role === 'super_admin' ? '/admin' : '/workspace/dashboard'}
+                className="btn btn-outline"
+              >
+                مساحة العمل <ArrowUpLeft size={17} />
+              </Link>
             )
           ) : (
             <Link href="/register-clinic" className="btn btn-outline">
