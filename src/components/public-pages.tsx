@@ -228,6 +228,7 @@ export function Home() {
       ? ratedDoctors.reduce((total, doctor) => total + doctor.rating * doctor.reviews, 0) /
         reviewCount
       : 0;
+  const featuredDoctors = (data?.doctors ?? []).filter((doctor) => doctor.verified).slice(0, 4);
   return (
     <>
       <section className="hero public-container">
@@ -395,14 +396,22 @@ export function Home() {
             استكشف كل الأطباء <ArrowLeft size={18} />
           </Link>
         </div>
-        <div className="doctor-grid">
-          {(data?.doctors ?? [])
-            .filter((d) => d.verified)
-            .slice(0, 4)
-            .map((d) => (
+        {featuredDoctors.length === 0 ? (
+          <Empty
+            title="لا يوجد أطباء منشورون بعد"
+            text="نعتمد أولى العيادات الآن. سيظهر الأطباء هنا فور نشرهم، ويمكنك تصفح الدليل في أي وقت."
+          >
+            <Link href="/search" className="btn btn-primary">
+              استكشف كل الأطباء
+            </Link>
+          </Empty>
+        ) : (
+          <div className="doctor-grid">
+            {featuredDoctors.map((d) => (
               <DoctorCard key={d.id} doctor={d} />
             ))}
-        </div>
+          </div>
+        )}
       </section>
       <section className="how-section public-container" id="how-it-works">
         <div className="how-intro">
