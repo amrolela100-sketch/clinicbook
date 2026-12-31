@@ -23,8 +23,10 @@ import { useApp } from './app-provider';
 import { Logo, Field } from './shared';
 import { Button } from './ui/button';
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
 export function Login({ demoMode = false }: { demoMode?: boolean }) {
-  const { login, signup, toast } = useApp();
+  const { login, signup } = useApp();
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [busy, setBusy] = useState(false);
   const [demoBusy, setDemoBusy] = useState('');
@@ -54,6 +56,13 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
   const [showSignUpPassword, setShowSignUpPassword] = useState(false);
   const [showSignUpConfirmPassword, setShowSignUpConfirmPassword] = useState(false);
   const [signUpRole, setSignUpRole] = useState<'patient' | 'clinic_owner'>('patient');
+  const [signInErrors, setSignInErrors] = useState<{ email?: string; password?: string }>({});
+  const [signUpErrors, setSignUpErrors] = useState<{
+    fullName?: string;
+    email?: string;
+    password?: string;
+    confirmPassword?: string;
+  }>({});
 
   // A clinic owner arriving from a "register your clinic" call to action starts
   // on the clinic sign-up form instead of the sign-in tab.
@@ -66,10 +75,13 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
 
   async function handleSignIn(e: FormEvent) {
     e.preventDefault();
-    if (!signInEmail || !signInPassword) {
-      toast('يرجى إدخال البريد الإلكتروني وكلمة المرور.', true);
-      return;
-    }
+    const email = signInEmail.trim();
+    const errors: { email?: string; password?: string } = {};
+    if (!email) errors.email = 'أدخل بريدك الإلكتروني.';
+    else if (!EMAIL_PATTERN.test(email)) errors.email = 'صيغة البريد الإلكتروني غير صحيحة.';
+    if (!signInPassword) errors.password = 'أدخل كلمة المرور.';
+    setSignInErrors(errors);
+    if (errors.email || errors.password) return;
     setBusy(true);
     try {
       await login({ email: signInEmail.trim(), password: signInPassword }, nextParam);
@@ -80,24 +92,30 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
 
   async function handleSignUp(e: FormEvent) {
     e.preventDefault();
-    if (!fullName.trim() || !signUpEmail.trim() || !signUpPassword) {
-      toast('يرجى ملء جميع الحقول المطلوبة.', true);
-      return;
-    }
-    if (signUpPassword.length < 6) {
-      toast('كلمة المرور يجب أن تكون 6 خانات على الأقل.', true);
-      return;
-    }
-    if (signUpPassword !== signUpConfirmPassword) {
-      toast('كلمتا المرور غير متطابقتين.', true);
-      return;
-    }
+    const email = signUpEmail.trim();
+    const errors: {
+      fullName?: string;
+      email?: string;
+      password?: string;
+      confirmPassword?: string;
+    } = {};
+    if (!fullName.trim()) errors.fullName = 'أدخل اسمك الكامل.';
+    if (!email) errors.email = 'أدخل بريدك الإلكتروني.';
+    else if (!EMAIL_PATTERN.test(email)) errors.email = 'صيغة البريد الإلكتروني غير صحيحة.';
+    if (!signUpPassword) errors.password = 'أدخل كلمة المرور.';
+    else if (signUpPassword.length < 6)
+      errors.password = 'كلمة المرور يجب أن تكون 6 خانات على الأقل.';
+    if (!signUpConfirmPassword) errors.confirmPassword = 'أكّد كلمة المرور.';
+    else if (signUpPassword !== signUpConfirmPassword)
+      errors.confirmPassword = 'كلمتا المرور غير متطابقتين.';
+    setSignUpErrors(errors);
+    if (errors.fullName || errors.email || errors.password || errors.confirmPassword) return;
     setBusy(true);
     try {
       await signup(
         {
           fullName: fullName.trim(),
-          email: signUpEmail.trim(),
+          email,
           password: signUpPassword,
           phone: signUpPhone.trim() || undefined,
           intent: signUpRole,
@@ -150,30 +168,49 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
               </h1>
               <p>سجّل الدخول إلى حسابك أو استكشف مساحات العمل.</p>
 
-              <form onSubmit={handleSignIn}>
+              <form onSubmit={handleSignIn} noValidate>
                 <Field label="البريد الإلكتروني">
                   <div className="input-icon" dir="ltr">
                     <Mail size={18} />
                     <input
+                      id="signin-email"
                       type="email"
                       required
                       value={signInEmail}
-                      onChange={(e) => setSignInEmail(e.target.value)}
+                      onChange={(e) => {
+                        setSignInEmail(e.target.value);
+                        if (signInErrors.email)
+                          setSignInErrors((prev) => ({ ...prev, email: undefined }));
+                      }}
                       placeholder="you@example.com"
                       dir="ltr"
+                      aria-invalid={Boolean(signInErrors.email)}
+                      aria-describedby={signInErrors.email ? 'signin-email-error' : undefined}
                     />
                   </div>
+                  {signInErrors.email && (
+                    <small className="field-error" id="signin-email-error" role="alert">
+                      {signInErrors.email}
+                    </small>
+                  )}
                 </Field>
                 <Field label="كلمة المرور">
                   <div className="input-icon" dir="ltr">
                     <LockKeyhole size={18} />
                     <input
+                      id="signin-password"
                       type={showSignInPassword ? 'text' : 'password'}
                       required
                       value={signInPassword}
-                      onChange={(e) => setSignInPassword(e.target.value)}
+                      onChange={(e) => {
+                        setSignInPassword(e.target.value);
+                        if (signInErrors.password)
+                          setSignInErrors((prev) => ({ ...prev, password: undefined }));
+                      }}
                       placeholder="••••••••"
                       dir="ltr"
+                      aria-invalid={Boolean(signInErrors.password)}
+                      aria-describedby={signInErrors.password ? 'signin-password-error' : undefined}
                     />
                     <button
                       type="button"
@@ -184,6 +221,11 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
                       {showSignInPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                     </button>
                   </div>
+                  {signInErrors.password && (
+                    <small className="field-error" id="signin-password-error" role="alert">
+                      {signInErrors.password}
+                    </small>
+                  )}
                 </Field>
                 <Button className="full-width" variant="default" type="submit" disabled={busy}>
                   {busy ? <LoaderCircle className="spin" size={17} /> : <ArrowLeft size={17} />}
@@ -201,7 +243,7 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
               </h1>
               <p>أنشئ حسابك لإدارة مواعيدك وسجلاتك الطبية.</p>
 
-              <form onSubmit={handleSignUp}>
+              <form onSubmit={handleSignUp} noValidate>
                 <div className="auth-role-grid" role="radiogroup" aria-label="نوع الحساب">
                   <button
                     type="button"
@@ -228,13 +270,25 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
                   <div className="input-icon">
                     <UserRound size={18} />
                     <input
+                      id="signup-name"
                       type="text"
                       required
                       value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
+                      onChange={(e) => {
+                        setFullName(e.target.value);
+                        if (signUpErrors.fullName)
+                          setSignUpErrors((prev) => ({ ...prev, fullName: undefined }));
+                      }}
                       placeholder="مثال: أحمد الحلبي"
+                      aria-invalid={Boolean(signUpErrors.fullName)}
+                      aria-describedby={signUpErrors.fullName ? 'signup-name-error' : undefined}
                     />
                   </div>
+                  {signUpErrors.fullName && (
+                    <small className="field-error" id="signup-name-error" role="alert">
+                      {signUpErrors.fullName}
+                    </small>
+                  )}
                 </Field>
                 <Field label="رقم الهاتف (اختياري)">
                   <div className="input-icon" dir="ltr">
@@ -252,26 +306,45 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
                   <div className="input-icon" dir="ltr">
                     <Mail size={18} />
                     <input
+                      id="signup-email"
                       type="email"
                       required
                       value={signUpEmail}
-                      onChange={(e) => setSignUpEmail(e.target.value)}
+                      onChange={(e) => {
+                        setSignUpEmail(e.target.value);
+                        if (signUpErrors.email)
+                          setSignUpErrors((prev) => ({ ...prev, email: undefined }));
+                      }}
                       placeholder="you@example.com"
                       dir="ltr"
+                      aria-invalid={Boolean(signUpErrors.email)}
+                      aria-describedby={signUpErrors.email ? 'signup-email-error' : undefined}
                     />
                   </div>
+                  {signUpErrors.email && (
+                    <small className="field-error" id="signup-email-error" role="alert">
+                      {signUpErrors.email}
+                    </small>
+                  )}
                 </Field>
                 <Field label="كلمة المرور" hint="6 أحرف أو أرقام على الأقل">
                   <div className="input-icon" dir="ltr">
                     <LockKeyhole size={18} />
                     <input
+                      id="signup-password"
                       type={showSignUpPassword ? 'text' : 'password'}
                       required
                       minLength={6}
                       value={signUpPassword}
-                      onChange={(e) => setSignUpPassword(e.target.value)}
+                      onChange={(e) => {
+                        setSignUpPassword(e.target.value);
+                        if (signUpErrors.password)
+                          setSignUpErrors((prev) => ({ ...prev, password: undefined }));
+                      }}
                       placeholder="••••••••"
                       dir="ltr"
+                      aria-invalid={Boolean(signUpErrors.password)}
+                      aria-describedby={signUpErrors.password ? 'signup-password-error' : undefined}
                     />
                     <button
                       type="button"
@@ -282,18 +355,32 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
                       {showSignUpPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                     </button>
                   </div>
+                  {signUpErrors.password && (
+                    <small className="field-error" id="signup-password-error" role="alert">
+                      {signUpErrors.password}
+                    </small>
+                  )}
                 </Field>
                 <Field label="تأكيد كلمة المرور">
                   <div className="input-icon" dir="ltr">
                     <LockKeyhole size={18} />
                     <input
+                      id="signup-confirm-password"
                       type={showSignUpConfirmPassword ? 'text' : 'password'}
                       required
                       minLength={6}
                       value={signUpConfirmPassword}
-                      onChange={(e) => setSignUpConfirmPassword(e.target.value)}
+                      onChange={(e) => {
+                        setSignUpConfirmPassword(e.target.value);
+                        if (signUpErrors.confirmPassword)
+                          setSignUpErrors((prev) => ({ ...prev, confirmPassword: undefined }));
+                      }}
                       placeholder="••••••••"
                       dir="ltr"
+                      aria-invalid={Boolean(signUpErrors.confirmPassword)}
+                      aria-describedby={
+                        signUpErrors.confirmPassword ? 'signup-confirm-error' : undefined
+                      }
                     />
                     <button
                       type="button"
@@ -306,6 +393,11 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
                       {showSignUpConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                     </button>
                   </div>
+                  {signUpErrors.confirmPassword && (
+                    <small className="field-error" id="signup-confirm-error" role="alert">
+                      {signUpErrors.confirmPassword}
+                    </small>
+                  )}
                 </Field>
                 <Button className="full-width" variant="default" type="submit" disabled={busy}>
                   {busy ? <LoaderCircle className="spin" size={17} /> : <Check size={17} />}
