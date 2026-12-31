@@ -20,6 +20,9 @@ let mockSignUpResult: {
   data: { user: { id: string; email?: string } | null; session: Record<string, unknown> | null };
   error: { message: string } | null;
 } = { data: { user: null, session: null }, error: null };
+let mockResetResult: { error: { message: string } | null } = { error: null };
+let mockUpdateUserResult: { error: { message: string } | null } = { error: null };
+let resetCalls: Array<{ email: string; options?: { redirectTo?: string } }> = [];
 const mockTableResponses: Record<string, unknown> = {};
 const mockTableErrors: Record<string, { code?: string; message?: string } | null> = {};
 const mockRpcResponses: Record<
@@ -139,6 +142,13 @@ vi.mock('../../src/lib/supabase/server', () => ({
         .mockImplementation(async () => ({ data: { user: mockAuthUser }, error: null })),
       signUp: vi.fn().mockImplementation(async () => mockSignUpResult),
       signOut: vi.fn().mockResolvedValue({ error: null }),
+      resetPasswordForEmail: vi
+        .fn()
+        .mockImplementation(async (email: string, options?: { redirectTo?: string }) => {
+          resetCalls.push({ email, options });
+          return mockResetResult;
+        }),
+      updateUser: vi.fn().mockImplementation(async () => mockUpdateUserResult),
     },
     from: vi.fn().mockImplementation((table: string) => createMockBuilder(table, false)),
     rpc: vi.fn().mockImplementation(async (fn: string, args?: unknown) => {
@@ -425,6 +435,91 @@ describe('Security & Production Hardening Regression Suite', () => {
         errSpy.mockRestore();
       }
     });
+  });
+
+  it('sends a recovery mail and answers the same way for any address', async () => {
+    process.env.CLINICBOOK_MODE = 'production';
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.supabase.co';
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon-key';
+    resetCalls = [];
+    mockResetResult = { error: null };
+
+    const res = await sessionPOST(
+      new Request('http://localhost:3000/api/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '10.50.50.1' },
+        body: JSON.stringify({ mode: 'reset', email: 'someone@test.local' }),
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { success: boolean; message?: string };
+    expect(body.success).toBe(true);
+    expect(body.message).toContain('إذا كان هذا البريد مسجلاً');
+    expect(resetCalls).toHaveLength(1);
+    expect(resetCalls[0].email).toBe('someone@test.local');
+    expect(resetCalls[0].options?.redirectTo).toContain('/auth/callback?next=%2Freset-password');
+  });
+
+  it('refuses a recovery request without an address', async () => {
+    process.env.CLINICBOOK_MODE = 'production';
+    const res = await sessionPOST(
+      new Request('http://localhost:3000/api/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '10.50.50.2' },
+        body: JSON.stringify({ mode: 'reset' }),
+      }),
+    );
+    expect(res.status).toBe(400);
+  });
+
+  it('refuses a recovery request in demo mode instead of pretending to send', async () => {
+    process.env.CLINICBOOK_MODE = 'demo';
+    const res = await sessionPOST(
+      new Request('http://localhost:3000/api/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '10.50.50.3' },
+        body: JSON.stringify({ mode: 'reset', email: 'someone@test.local' }),
+      }),
+    );
+    expect(res.status).toBe(503);
+  });
+
+  it('sets a new password only with a live recovery session', async () => {
+    process.env.CLINICBOOK_MODE = 'production';
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.supabase.co';
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon-key';
+
+    mockAuthUser = null;
+    const expired = await sessionPOST(
+      new Request('http://localhost:3000/api/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '10.50.50.4' },
+        body: JSON.stringify({ mode: 'update-password', password: 'newpassword123' }),
+      }),
+    );
+    expect(expired.status).toBe(401);
+
+    mockAuthUser = { id: 'recovery-user', email: 'recovery@test.local' };
+    mockTableResponses['users'] = {
+      id: 'recovery-user',
+      full_name: 'Recovery User',
+      email: 'recovery@test.local',
+      role: 'patient',
+      status: 'active',
+    };
+    mockUpdateUserResult = { error: null };
+    const ok = await sessionPOST(
+      new Request('http://localhost:3000/api/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '10.50.50.5' },
+        body: JSON.stringify({ mode: 'update-password', password: 'newpassword123' }),
+      }),
+    );
+    expect(ok.status).toBe(200);
+    const body = (await ok.json()) as { success: boolean; redirectTo?: string };
+    expect(body.success).toBe(true);
+    expect(body.redirectTo).toBe('/my-appointments');
   });
 
   // ─── P0-2 & P0-3 & P1-1: Production Booking, Directories & Zero Runtime Service-Role ─
