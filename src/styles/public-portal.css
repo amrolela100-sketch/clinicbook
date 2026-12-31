@@ -1080,7 +1080,11 @@
 .days-carousel .selected {
   background: #ebf3e1;
   border-color: #acc893;
-  color: #5b7840;
+  color: #4c6635;
+}
+/* The day name sits on the tinted selected background, where the muted grey fell to 4.46:1. */
+.days-carousel .selected > span {
+  color: #4c6635;
 }
 .slots-title {
   display: flex;
