@@ -253,7 +253,7 @@ export async function renderClinicRoute(route: string) {
           dangerouslySetInnerHTML={{ __html: jsonLd }}
         />
       )}
-      <ClinicApp route={route} />
+      <ClinicApp route={route} demoMode={demoEnabled()} />
     </>
   );
 }

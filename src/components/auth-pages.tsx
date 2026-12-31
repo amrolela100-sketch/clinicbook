@@ -23,7 +23,7 @@ import { useApp } from './app-provider';
 import { Logo, Field } from './shared';
 import { Button } from './ui/button';
 
-export function Login() {
+export function Login({ demoMode = false }: { demoMode?: boolean }) {
   const { login, signup, toast } = useApp();
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [busy, setBusy] = useState(false);
@@ -40,15 +40,6 @@ export function Login() {
     }
   }, []);
 
-  // A clinic owner arriving from a "register your clinic" call to action starts
-  // on the clinic sign-up form instead of the sign-in tab.
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('mode') === 'signup') setMode('signup');
-    if (params.get('role') === 'clinic_owner') setSignUpRole('clinic_owner');
-  }, []);
-
   // Sign In fields
   const [signInEmail, setSignInEmail] = useState('');
   const [signInPassword, setSignInPassword] = useState('');
@@ -63,6 +54,15 @@ export function Login() {
   const [showSignUpPassword, setShowSignUpPassword] = useState(false);
   const [showSignUpConfirmPassword, setShowSignUpConfirmPassword] = useState(false);
   const [signUpRole, setSignUpRole] = useState<'patient' | 'clinic_owner'>('patient');
+
+  // A clinic owner arriving from a "register your clinic" call to action starts
+  // on the clinic sign-up form instead of the sign-in tab.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('mode') === 'signup') setMode('signup');
+    if (params.get('role') === 'clinic_owner') setSignUpRole('clinic_owner');
+  }, []);
 
   async function handleSignIn(e: FormEvent) {
     e.preventDefault();
@@ -315,7 +315,7 @@ export function Login() {
             </>
           )}
 
-          {mode === 'signin' && (
+          {mode === 'signin' && demoMode && (
             <div className="demo-login-panel">
               <div className="demo-login-heading">
                 <span className="live-dot" />
