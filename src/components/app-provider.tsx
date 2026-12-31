@@ -257,22 +257,27 @@ export function AppProvider({
       const userRole =
         j.data?.role ?? (payload.intent === 'clinic_owner' ? 'clinic_owner' : 'patient');
       const orgId = j.data?.organizationId;
-      let targetUrl = j.redirectTo;
-      if (userRole === 'clinic_owner' && !orgId) {
-        targetUrl = '/register-clinic?onboarding=1';
-      } else if (
+      // Only a same-origin path the form itself built is allowed through.
+      const safeDestination =
         destination &&
         destination.startsWith('/') &&
         !destination.startsWith('//') &&
         !destination.includes('\\')
-      ) {
+          ? destination
+          : undefined;
+      let targetUrl = j.redirectTo;
+      if (userRole === 'clinic_owner' && !orgId) {
+        // The sign-up form carries the clinic name, the phone and the specialty in
+        // this URL; dropping it made onboarding ask for them a second time.
+        targetUrl = safeDestination ?? '/register-clinic?onboarding=1';
+      } else if (safeDestination) {
         if (
           userRole === 'patient' &&
-          (destination.startsWith('/workspace') || destination.startsWith('/admin'))
+          (safeDestination.startsWith('/workspace') || safeDestination.startsWith('/admin'))
         ) {
           targetUrl = '/my-appointments';
         } else {
-          targetUrl = destination;
+          targetUrl = safeDestination;
         }
       }
       window.location.href =
