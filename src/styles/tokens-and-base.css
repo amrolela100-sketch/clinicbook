@@ -380,6 +380,11 @@
 .field small {
   color: var(--muted);
 }
+small.field-error {
+  display: block;
+  color: #8f4f33;
+  margin-top: 6px;
+}
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

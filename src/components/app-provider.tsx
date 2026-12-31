@@ -13,6 +13,7 @@ import { CheckCircle2, AlertCircle, X } from 'lucide-react';
 import type { User, Doctor, Appointment, MedicalRecord, Shift } from '@/lib/types';
 import type { Organization } from '@/lib/services/booking-service';
 import { startAppDataRevalidation } from '@/lib/app-data-revalidation';
+import { useArabicFormValidation } from './arabic-form-validation';
 export type AppData = {
   user: User | null;
   doctors: Doctor[];
@@ -93,6 +94,7 @@ export function AppProvider({
   children: ReactNode;
   initialData?: AppData | null;
 }) {
+  useArabicFormValidation();
   const refreshVersion = useRef(0);
   const refreshAbort = useRef<AbortController | null>(null);
   const etag = useRef<string | null>(null);
