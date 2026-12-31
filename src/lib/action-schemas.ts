@@ -44,7 +44,9 @@ export const medicalSchema = z.object({
 
 export const scheduleSchema = z.object({
   doctorId: text,
-  clinicId: z.string().uuid().optional(),
+  // A branch id. Kept as a plain string because the demo backend uses its own
+  // identifiers; the Supabase path requires it and the database casts it to uuid.
+  clinicId: z.string().optional(),
   shifts: z
     .array(
       z.object({
