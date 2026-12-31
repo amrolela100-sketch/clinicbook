@@ -233,6 +233,21 @@
   box-shadow: 0 10px 28px #3353270c;
   border-radius: 12px;
   padding: 17px 19px;
+  animation: booking-float 5s ease-in-out infinite;
+}
+@keyframes booking-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .floating-booking {
+    animation: none;
+  }
 }
 .booking-check {
   display: flex;

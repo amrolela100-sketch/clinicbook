@@ -17,12 +17,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <head>
         <link
           rel="preload"
-          href="/fonts/plex-400.ttf"
+          href="/fonts/plex-400.woff2"
           as="font"
-          type="font/ttf"
+          type="font/woff2"
           crossOrigin="anonymous"
         />
-        <link rel="preload" as="image" href="/images/care-editorial.jpg" fetchPriority="high" />
       </head>
       <body>
         <DirectionProvider dir="rtl">

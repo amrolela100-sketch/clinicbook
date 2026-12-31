@@ -1,25 +1,19 @@
 @font-face {
   font-family: Plex;
-  src: url('/fonts/plex-400.ttf');
+  src: url('/fonts/plex-400.woff2') format('woff2');
   font-weight: 400;
   font-display: swap;
 }
 @font-face {
   font-family: Plex;
-  src: url('/fonts/plex-500.ttf');
+  src: url('/fonts/plex-500.woff2') format('woff2');
   font-weight: 500;
   font-display: swap;
 }
 @font-face {
   font-family: Plex;
-  src: url('/fonts/plex-600.ttf');
+  src: url('/fonts/plex-600.woff2') format('woff2');
   font-weight: 600;
-  font-display: swap;
-}
-@font-face {
-  font-family: Plex;
-  src: url('/fonts/plex-700.ttf');
-  font-weight: 700;
   font-display: swap;
 }
 :root {

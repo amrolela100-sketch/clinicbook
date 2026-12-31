@@ -347,11 +347,7 @@ export function Home() {
           <div className="hero-photo-tag">
             <span className="live-dot" /> هنا تبدأ حكاية رعاية أفضل
           </div>
-          <motion.div
-            className="floating-booking"
-            animate={{ y: [0, -7, 0] }}
-            transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
-          >
+          <div className="floating-booking">
             <div className="booking-check">
               <Check size={23} />
             </div>
@@ -360,7 +356,7 @@ export function Home() {
               <p>احجز ببساطة، واطمئن أكثر.</p>
             </div>
             <span className="floating-stroke" />
-          </motion.div>
+          </div>
           <div className="floating-rating">
             <div className="star-row">
               {[1, 2, 3, 4, 5].map((n) => (
