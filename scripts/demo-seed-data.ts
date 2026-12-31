@@ -30,6 +30,8 @@ export interface SeedDoctor {
   fee: number;
   followUpFee: number;
   years: number;
+  /** File name under public/images, so each doctor reads as a different person. */
+  image: string;
   /** Published reviews to attach, each backed by its own completed appointment. */
   reviews: { rating: number; comment: string }[];
 }
@@ -84,13 +86,11 @@ export const DEMO_CLINICS: SeedClinic[] = [
         title: 'طبيب اختصاصي',
         bio: 'طبيب عام، متابعة الأمراض المزمنة والفحص الشامل، خبرة اثنتي عشرة سنة.',
         license: 'DEMO-DAM-1001',
-        fee: 150,
-        followUpFee: 90,
+        image: 'doctor-1.jpg',
+        fee: 8,
+        followUpFee: 5,
         years: 12,
-        reviews: [
-          { rating: 5, comment: 'شرح الحالة بهدوء ووضوح، والموعد كان في وقته.' },
-          { rating: 5, comment: 'متابعة ممتازة واهتمام حقيقي بالتفاصيل.' },
-        ],
+        reviews: [],
       },
       {
         handle: 'doctor.nour',
@@ -99,10 +99,11 @@ export const DEMO_CLINICS: SeedClinic[] = [
         title: 'طبيبة اختصاصية',
         bio: 'اختصاصية طب أطفال، متابعة النمو والتطعيمات وحديثي الولادة.',
         license: 'DEMO-DAM-1002',
-        fee: 120,
-        followUpFee: 70,
+        image: 'doctor-2.jpg',
+        fee: 7,
+        followUpFee: 4,
         years: 8,
-        reviews: [{ rating: 5, comment: 'لطيفة جداً مع الأطفال، وشرحت كل شيء بالتفصيل.' }],
+        reviews: [],
       },
       {
         handle: 'doctor.fadi',
@@ -111,8 +112,9 @@ export const DEMO_CLINICS: SeedClinic[] = [
         title: 'طبيب اختصاصي',
         bio: 'أمراض جلدية وعلاج حب الشباب والأكزيما، خبرة ست سنوات.',
         license: 'DEMO-DAM-1003',
-        fee: 90,
-        followUpFee: 50,
+        image: 'doctor-3.jpg',
+        fee: 10,
+        followUpFee: 6,
         years: 6,
         reviews: [],
       },
@@ -123,10 +125,11 @@ export const DEMO_CLINICS: SeedClinic[] = [
         title: 'طبيبة اختصاصية',
         bio: 'اختصاصية قلب وأوعية، متابعة ضغط الدم وفحص القلب.',
         license: 'DEMO-DAM-1004',
-        fee: 180,
-        followUpFee: 110,
+        image: 'doctor-4.jpg',
+        fee: 12,
+        followUpFee: 7,
         years: 14,
-        reviews: [{ rating: 4, comment: 'موعد منظم ومعلومات واضحة.' }],
+        reviews: [],
       },
     ],
   },
@@ -146,13 +149,11 @@ export const DEMO_CLINICS: SeedClinic[] = [
         title: 'طبيبة أسنان',
         bio: 'تجميل الأسنان والحشوات والتنظيف الدوري.',
         license: 'DEMO-ALP-2001',
-        fee: 100,
-        followUpFee: 60,
+        image: 'doctor-5.jpg',
+        fee: 9,
+        followUpFee: 5,
         years: 7,
-        reviews: [
-          { rating: 5, comment: 'دقيقة وهادئة، والنتيجة أفضل مما توقعت.' },
-          { rating: 5, comment: 'العيادة نظيفة والموعد بلا انتظار.' },
-        ],
+        reviews: [],
       },
       {
         handle: 'doctor.karim',
@@ -161,10 +162,11 @@ export const DEMO_CLINICS: SeedClinic[] = [
         title: 'طبيب اختصاصي',
         bio: 'أمراض الجلد والتجميل غير الجراحي.',
         license: 'DEMO-ALP-2002',
-        fee: 160,
-        followUpFee: 95,
+        image: 'doctor-6.jpg',
+        fee: 10,
+        followUpFee: 6,
         years: 11,
-        reviews: [{ rating: 4, comment: 'العلاج نجح، والمتابعة كانت سريعة.' }],
+        reviews: [],
       },
       {
         handle: 'doctor.hala',
@@ -173,8 +175,9 @@ export const DEMO_CLINICS: SeedClinic[] = [
         title: 'طبيبة اختصاصية',
         bio: 'فحص النظر ومتابعة ضغط العين.',
         license: 'DEMO-ALP-2003',
-        fee: 130,
-        followUpFee: 80,
+        image: 'doctor-samir.jpg',
+        fee: 8,
+        followUpFee: 5,
         years: 9,
         reviews: [],
       },

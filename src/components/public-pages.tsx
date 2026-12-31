@@ -529,11 +529,14 @@ export function DoctorCard({
       <div className="doctor-card-content">
         <div className="doctor-card-top">
           <span className="doctor-specialty">{d.specialty}</span>
-          <span className="rating">
-            <Star size={13} fill="currentColor" />
-            <b>{d.rating.toFixed(1)}</b>
-            <small>({d.reviews})</small>
-          </span>
+          {/* A rating is only shown once real patients have left reviews. */}
+          {d.reviews > 0 && (
+            <span className="rating">
+              <Star size={13} fill="currentColor" />
+              <b>{d.rating.toFixed(1)}</b>
+              <small>({d.reviews})</small>
+            </span>
+          )}
         </div>
         <Link href={`/doctors/${d.id}`}>
           <h3>{formattedName}</h3>
@@ -867,10 +870,12 @@ export function DoctorPage({ id }: { id: string }) {
               <h1>{formatDoctorName(d.name)}</h1>
               <p className="profile-specialty">أخصائي {d.specialty}</p>
               <div className="profile-meta">
-                <span>
-                  <Star size={17} fill="currentColor" />
-                  {d.rating.toFixed(1)} <small>({d.reviews} تقييم مريض)</small>
-                </span>
+                {d.reviews > 0 && (
+                  <span>
+                    <Star size={17} fill="currentColor" />
+                    {d.rating.toFixed(1)} <small>({d.reviews} تقييم مريض)</small>
+                  </span>
+                )}
                 <span>
                   <Stethoscope size={17} />
                   {d.experience} سنة خبرة

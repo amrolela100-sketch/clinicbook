@@ -233,6 +233,11 @@ async function seedDoctor(
 ): Promise<number> {
   const email = `${doctor.handle}@${DEMO_EMAIL_DOMAIN}`;
   const doctorId = await ensureUser(client, email, doctor.fullName, 'doctor');
+  const { error: avatarError } = await client
+    .from('users')
+    .update({ avatar_url: doctor.image })
+    .eq('id', doctorId);
+  fail(`set portrait for ${doctor.handle}`, avatarError);
   const specialtyId = await lookup(client, 'specialties', doctor.specialty);
 
   const doctorRow = {
