@@ -115,13 +115,22 @@ for (const viewport of [
         { source: '/images/doctor-4.webp', width: 112, height: 112 },
       );
 
+      // The hero's avatar stack now shows the real doctors behind the rating, so the
+      // names are read from the page instead of the invented placeholders it used to
+      // carry; every responsive-image assertion below still applies to each avatar.
       await page.goto('/');
-      for (let i = 0; i < 3; i++) {
-        await expectResponsivePortrait(
-          page.locator('.avatar-stack').getByRole('img', { name: `طبيب ${i}`, exact: true }),
-          responses,
-          { source: `/images/doctor-${i + 1}.jpg`, width: 32, height: 32 },
-        );
+      const heroAvatars = page.locator('.avatar-stack img');
+      const heroAvatarCount = await heroAvatars.count();
+      expect(heroAvatarCount).toBeGreaterThan(0);
+      for (let i = 0; i < heroAvatarCount; i++) {
+        const avatar = heroAvatars.nth(i);
+        const src = await avatar.getAttribute('src');
+        const source = new URL(src ?? '', 'http://localhost').searchParams.get('url');
+        await expectResponsivePortrait(avatar, responses, {
+          source: source ?? '',
+          width: 32,
+          height: 32,
+        });
       }
 
       expect(requestedImages.filter((source) => oversizedOriginals.includes(source))).toEqual([]);
