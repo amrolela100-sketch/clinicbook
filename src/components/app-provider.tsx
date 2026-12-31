@@ -84,6 +84,8 @@ interface AppContext {
     destination?: string,
   ) => Promise<boolean>;
   logout: () => Promise<void>;
+  requestPasswordReset: (email: string) => Promise<boolean>;
+  setNewPassword: (password: string) => Promise<boolean>;
 }
 const Ctx = createContext<AppContext>(null!);
 export const useApp = () => useContext(Ctx);
@@ -277,6 +279,41 @@ export function AppProvider({
       return false;
     }
   };
+  const requestPasswordReset = async (email: string) => {
+    try {
+      const r = await fetch('/api/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'reset', email }),
+      });
+      const j = await r.json();
+      toast(j.message ?? j.error ?? 'تم إرسال رابط الاستعادة.', !j.success);
+      return Boolean(j.success);
+    } catch {
+      toast('تعذر إرسال رابط الاستعادة. تحقق من الاتصال.', true);
+      return false;
+    }
+  };
+  const setNewPassword = async (password: string) => {
+    try {
+      const r = await fetch('/api/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'update-password', password }),
+      });
+      const j = await r.json();
+      if (!j.success) {
+        toast(j.error ?? 'تعذر تحديث كلمة المرور.', true);
+        return false;
+      }
+      toast(j.message ?? 'تم تحديث كلمة المرور.');
+      window.location.href = j.redirectTo ?? '/login';
+      return true;
+    } catch {
+      toast('تعذر تحديث كلمة المرور. تحقق من الاتصال.', true);
+      return false;
+    }
+  };
   const logout = async () => {
     refreshVersion.current += 1;
     refreshAbort.current?.abort();
@@ -291,7 +328,21 @@ export function AppProvider({
     }
   };
   return (
-    <Ctx.Provider value={{ data, loading, error, refresh, toast, act, login, signup, logout }}>
+    <Ctx.Provider
+      value={{
+        data,
+        loading,
+        error,
+        refresh,
+        toast,
+        act,
+        login,
+        signup,
+        logout,
+        requestPasswordReset,
+        setNewPassword,
+      }}
+    >
       {/* Server HTML may be visible before its client event handlers are ready. */}
       <span hidden data-app-ready={hydrated ? 'true' : 'false'} />
       {children}

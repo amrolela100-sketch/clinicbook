@@ -15,7 +15,7 @@ import { RATE_LIMIT_CONFIGS } from '@/lib/rate-limit';
 import { limitHttpRequest } from '@/lib/http-rate-limit';
 
 const sessionSchema = z.object({
-  mode: z.enum(['signin', 'signup']).optional(),
+  mode: z.enum(['signin', 'signup', 'reset', 'update-password']).optional(),
   role: z.string().optional(),
   email: z.string().email().optional(),
   password: z.string().min(6).optional(),
@@ -86,6 +86,118 @@ export async function POST(request: Request) {
       email.trim().toLowerCase(),
     );
     if (accountRate) return accountRate;
+  }
+
+  // ─── 0. Password reset: ask for a link, then set a new password ───
+  if (mode === 'reset') {
+    if (!email) {
+      return NextResponse.json(
+        { success: false, error: 'أدخل بريدك الإلكتروني.' },
+        { status: 400 },
+      );
+    }
+
+    if (demoEnabled() || !isSupabaseConfigured()) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'استعادة كلمة المرور تحتاج البريد الإلكتروني، وهي غير متاحة في وضع العرض.',
+        },
+        { status: 503 },
+      );
+    }
+
+    try {
+      const { createSupabaseServer } = await import('@/lib/supabase/server');
+      const client = await createSupabaseServer();
+      let origin = process.env.NEXT_PUBLIC_APP_URL?.trim() ?? '';
+      if (origin) {
+        try {
+          origin = new URL(origin).origin;
+        } catch {
+          origin = '';
+        }
+      }
+      if (!origin) origin = new URL(request.url).origin;
+
+      const { error } = await client.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+        redirectTo: `${origin}/auth/callback?next=${encodeURIComponent('/reset-password')}`,
+      });
+
+      // Supabase reports nothing about whether the address exists, and neither do
+      // we: the answer is the same either way so this cannot be used to enumerate
+      // accounts. A genuine failure to send is still surfaced.
+      if (error && !/not found|invalid/i.test(error.message)) {
+        console.error('Supabase password reset error:', error.message);
+        return NextResponse.json(
+          { success: false, error: 'تعذر إرسال رابط الاستعادة الآن. حاول بعد قليل.' },
+          { status: 503 },
+        );
+      }
+
+      return NextResponse.json({
+        success: true,
+        message: 'إذا كان هذا البريد مسجلاً، وصلك رابط لإعادة تعيين كلمة المرور.',
+      });
+    } catch (e) {
+      console.error('Supabase password reset error:', e);
+      return NextResponse.json(
+        { success: false, error: 'تعذر إرسال رابط الاستعادة الآن. حاول بعد قليل.' },
+        { status: 503 },
+      );
+    }
+  }
+
+  if (mode === 'update-password') {
+    if (!password) {
+      return NextResponse.json(
+        { success: false, error: 'أدخل كلمة المرور الجديدة.' },
+        { status: 400 },
+      );
+    }
+
+    if (demoEnabled() || !isSupabaseConfigured()) {
+      return NextResponse.json(
+        { success: false, error: 'تغيير كلمة المرور غير متاح في وضع العرض.' },
+        { status: 503 },
+      );
+    }
+
+    try {
+      const { createSupabaseServer } = await import('@/lib/supabase/server');
+      const client = await createSupabaseServer();
+      const {
+        data: { user: authUser },
+      } = await client.auth.getUser();
+
+      if (!authUser) {
+        return NextResponse.json(
+          { success: false, error: 'انتهت صلاحية الرابط. اطلب رابط استعادة جديداً.' },
+          { status: 401 },
+        );
+      }
+
+      const { error } = await client.auth.updateUser({ password });
+      if (error) {
+        return NextResponse.json(
+          { success: false, error: translateAuthError(error.message) },
+          { status: 422 },
+        );
+      }
+
+      const user = await currentUser();
+      return NextResponse.json({
+        success: true,
+        message: 'تم تحديث كلمة المرور.',
+        redirectTo: user ? redirectForUser(user) : '/login',
+      });
+    } catch (e) {
+      console.error('Supabase password update error:', e);
+      return NextResponse.json(
+        { success: false, error: 'تعذر تحديث كلمة المرور الآن. حاول بعد قليل.' },
+        { status: 503 },
+      );
+    }
   }
 
   // ─── 1. Sign Up ────────────────────────────────────────────

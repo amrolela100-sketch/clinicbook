@@ -26,8 +26,8 @@ import { Button } from './ui/button';
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export function Login({ demoMode = false }: { demoMode?: boolean }) {
-  const { login, signup } = useApp();
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
+  const { login, signup, requestPasswordReset } = useApp();
+  const [mode, setMode] = useState<'signin' | 'signup' | 'reset'>('signin');
   const [busy, setBusy] = useState(false);
   const [demoBusy, setDemoBusy] = useState('');
   const [nextParam, setNextParam] = useState<string | undefined>(undefined);
@@ -57,6 +57,9 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
   const [showSignUpConfirmPassword, setShowSignUpConfirmPassword] = useState(false);
   const [signUpRole, setSignUpRole] = useState<'patient' | 'clinic_owner'>('patient');
   const [signInErrors, setSignInErrors] = useState<{ email?: string; password?: string }>({});
+  // Password reset request (email only; the link does the rest)
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetSent, setResetSent] = useState(false);
   const [signUpErrors, setSignUpErrors] = useState<{
     fullName?: string;
     email?: string;
@@ -85,6 +88,22 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
     setBusy(true);
     try {
       await login({ email: signInEmail.trim(), password: signInPassword }, nextParam);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleResetRequest(e: FormEvent) {
+    e.preventDefault();
+    const email = resetEmail.trim();
+    if (!EMAIL_PATTERN.test(email)) {
+      setSignInErrors({ email: 'أدخل بريدك الإلكتروني بشكل صحيح.' });
+      return;
+    }
+    setBusy(true);
+    try {
+      const ok = await requestPasswordReset(email);
+      if (ok) setResetSent(true);
     } finally {
       setBusy(false);
     }
@@ -158,7 +177,61 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
             </button>
           </div>
 
-          {mode === 'signin' ? (
+          {mode === 'reset' ? (
+            <>
+              <span className="eyebrow">استعادة الوصول</span>
+              <h1>
+                نرجعك
+                <br />
+                إلى حسابك.
+              </h1>
+              <p>أدخل بريدك الإلكتروني ونرسل لك رابطًا لتعيين كلمة مرور جديدة.</p>
+
+              {resetSent ? (
+                <div className="notice" role="status">
+                  <p>
+                    إذا كان هذا البريد مسجلًا، وصلك رابط لإعادة تعيين كلمة المرور. افتح الرابط من
+                    بريدك، ثم عيّن كلمة مرور جديدة.
+                  </p>
+                </div>
+              ) : (
+                <form onSubmit={handleResetRequest} noValidate>
+                  <Field label="البريد الإلكتروني">
+                    <div className="input-icon" dir="ltr">
+                      <Mail size={18} />
+                      <input
+                        id="reset-email"
+                        type="email"
+                        required
+                        value={resetEmail}
+                        onChange={(e) => {
+                          setResetEmail(e.target.value);
+                          if (signInErrors.email) setSignInErrors({});
+                        }}
+                        placeholder="you@example.com"
+                        dir="ltr"
+                        aria-invalid={Boolean(signInErrors.email)}
+                        aria-describedby={signInErrors.email ? 'reset-email-error' : undefined}
+                      />
+                    </div>
+                    {signInErrors.email && (
+                      <small className="field-error" id="reset-email-error" role="alert">
+                        {signInErrors.email}
+                      </small>
+                    )}
+                  </Field>
+                  <Button className="full-width" variant="default" type="submit" disabled={busy}>
+                    {busy ? <LoaderCircle className="spin" size={17} /> : <Mail size={17} />}
+                    {busy ? 'جارٍ الإرسال...' : 'أرسل رابط الاستعادة'}
+                  </Button>
+                </form>
+              )}
+
+              <button type="button" className="text-link" onClick={() => setMode('signin')}>
+                العودة إلى تسجيل الدخول
+              </button>
+            </>
+          ) : mode === 'signin' ? (
             <>
               <span className="eyebrow">سعداء بعودتك</span>
               <h1>
@@ -231,6 +304,17 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
                   {busy ? <LoaderCircle className="spin" size={17} /> : <ArrowLeft size={17} />}
                   {busy ? 'جارٍ تسجيل الدخول...' : 'تسجيل الدخول'}
                 </Button>
+                <button
+                  type="button"
+                  className="text-link"
+                  onClick={() => {
+                    setResetEmail(signInEmail);
+                    setResetSent(false);
+                    setMode('reset');
+                  }}
+                >
+                  نسيت كلمة المرور؟
+                </button>
               </form>
             </>
           ) : (
@@ -796,6 +880,111 @@ export function Onboarding() {
             </form>
           </>
         )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Landing page for the recovery link Supabase emails out. The link comes back
+ * through /auth/callback, which exchanges the code for a session and lands here;
+ * this form then sets the new password with that session and sends the person to
+ * wherever their role belongs.
+ */
+export function ResetPassword() {
+  const { setNewPassword } = useApp();
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [show, setShow] = useState(false);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (password.length < 6) {
+      setError('كلمة المرور يجب أن تكون 6 خانات على الأقل.');
+      return;
+    }
+    if (password !== confirm) {
+      setError('كلمتا المرور غير متطابقتين.');
+      return;
+    }
+    setError('');
+    setBusy(true);
+    try {
+      await setNewPassword(password);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="auth-layout">
+      <div className="auth-form-side">
+        <Link className="auth-back" href="/login">
+          <ArrowRight size={17} />
+          العودة لتسجيل الدخول
+        </Link>
+        <div className="auth-form-wrap auth-box">
+          <Logo />
+          <span className="eyebrow">كلمة مرور جديدة</span>
+          <h1>
+            اختر كلمة مرور
+            <br />
+            تعرفها وحدك.
+          </h1>
+          <p>بعد الحفظ تدخل مباشرة إلى حسابك.</p>
+          <form onSubmit={submit} noValidate>
+            <Field label="كلمة المرور الجديدة">
+              <div className="input-icon" dir="ltr">
+                <LockKeyhole size={18} />
+                <input
+                  id="new-password"
+                  type={show ? 'text' : 'password'}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  dir="ltr"
+                  aria-invalid={Boolean(error)}
+                />
+                <button
+                  type="button"
+                  className="input-end-action"
+                  onClick={() => setShow((v) => !v)}
+                  aria-label={show ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                >
+                  {show ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </Field>
+            <Field label="تأكيد كلمة المرور">
+              <div className="input-icon" dir="ltr">
+                <LockKeyhole size={18} />
+                <input
+                  id="confirm-password"
+                  type={show ? 'text' : 'password'}
+                  required
+                  value={confirm}
+                  onChange={(e) => setConfirm(e.target.value)}
+                  placeholder="••••••••"
+                  dir="ltr"
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? 'reset-error' : undefined}
+                />
+              </div>
+            </Field>
+            {error && (
+              <small className="field-error" id="reset-error" role="alert">
+                {error}
+              </small>
+            )}
+            <Button className="full-width" variant="default" type="submit" disabled={busy}>
+              {busy ? <LoaderCircle className="spin" size={17} /> : <Check size={17} />}
+              {busy ? 'جارٍ الحفظ...' : 'حفظ كلمة المرور'}
+            </Button>
+          </form>
+        </div>
       </div>
     </div>
   );

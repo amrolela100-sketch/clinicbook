@@ -107,6 +107,14 @@ export async function metadataForClinicRoute(route: string): Promise<Metadata> {
     };
   }
 
+  if (route === '/reset-password') {
+    return {
+      title: 'كلمة مرور جديدة | ClinicBook',
+      description: 'عيّن كلمة مرور جديدة لحسابك في كلينك بوك.',
+      robots: { index: false, follow: false },
+    };
+  }
+
   if (route === '/account') {
     return {
       title: 'حسابي | ClinicBook',
@@ -154,6 +162,7 @@ export async function renderClinicRoute(route: string) {
     '/',
     '/search',
     '/login',
+    '/reset-password',
     '/account',
     '/register-clinic',
     '/my-appointments',
