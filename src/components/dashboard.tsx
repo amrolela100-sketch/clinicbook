@@ -422,6 +422,12 @@ export function AppointmentsPage() {
       (!doctor || a.doctorId === doctor) &&
       (!query || a.patientName.includes(query) || a.phone.includes(query)),
   );
+  // The page is a day view, so its counters are day-scoped too. A request that
+  // arrived for another day would otherwise read as "nothing here" and look like
+  // a lost booking, so say where it is.
+  const pendingOtherDays = (data?.appointments ?? []).filter(
+    (a) => a.status === 'pending' && date && dateKey(a.start) !== date,
+  ).length;
   return (
     <>
       <PageHeading
@@ -458,6 +464,22 @@ export function AppointmentsPage() {
           </button>
         ))}
       </div>
+      {pendingOtherDays > 0 && (
+        <p className="muted" role="status">
+          لديك {pendingOtherDays} طلب بانتظار التأكيد في تواريخ أخرى.{' '}
+          <button
+            type="button"
+            className="text-link"
+            onClick={() => {
+              setDate('');
+              setStatus('pending');
+              setPage(1);
+            }}
+          >
+            اعرضها
+          </button>
+        </p>
+      )}
       <section className="card">
         <div className="list-toolbar">
           <div className="input-icon">
