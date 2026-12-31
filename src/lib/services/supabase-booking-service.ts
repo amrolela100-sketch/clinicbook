@@ -4,15 +4,15 @@ import { formatInTimeZone } from 'date-fns-tz';
 import { createSupabaseServer } from '../supabase/server';
 import type { ActionResult } from '../types';
 
-const bookingInputSchema = z.object({
+export const bookingInputSchema = z.object({
   doctor_id: z.string().uuid().optional(),
   doctorId: z.string().uuid().optional(),
   clinic_id: z.string().uuid().optional(),
   clinicId: z.string().uuid().optional(),
-  start_at: z.string().datetime().optional(),
-  start: z.string().datetime().optional(),
-  end_at: z.string().datetime().optional(),
-  end: z.string().datetime().optional(),
+  start_at: z.string().datetime({ offset: true }).optional(),
+  start: z.string().datetime({ offset: true }).optional(),
+  end_at: z.string().datetime({ offset: true }).optional(),
+  end: z.string().datetime({ offset: true }).optional(),
   visit_type: z
     .enum(['first_visit', 'follow_up', 'consultation', 'walk_in'])
     .default('first_visit')

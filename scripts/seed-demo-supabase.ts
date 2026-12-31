@@ -275,9 +275,19 @@ async function seedDoctor(
   );
   fail(`insert availability ${doctor.handle}`, availabilityError);
 
-  // A review needs a completed appointment, so each one gets its own.
+  // A review needs a completed appointment, so each one gets its own. The review
+  // comment is the seed's own marker: if it is already there, this doctor's reviews
+  // were seeded on an earlier run and nothing is added again.
   let created = 0;
   for (const [index, review] of doctor.reviews.entries()) {
+    const { data: existing, error: existingError } = await client
+      .from('reviews')
+      .select('id')
+      .eq('doctor_id', doctorId)
+      .eq('comment', review.comment);
+    fail(`read reviews for ${doctor.handle}`, existingError);
+    if ((existing ?? []).length > 0) continue;
+
     const patientId = patientIds[index % patientIds.length];
     const startedAt = new Date(Date.now() - (index + 3) * 7 * 24 * 60 * 60 * 1000);
     startedAt.setUTCHours(9, 0, 0, 0);
@@ -296,20 +306,12 @@ async function seedDoctor(
         visit_type: 'first_visit',
         booking_source: 'patient_portal',
         fee_amount: doctor.fee,
-        payment_status: 'paid',
+        payment_status: 'paid_online',
         completed_at: endedAt.toISOString(),
       })
       .select('id')
       .single();
     fail(`insert appointment for ${doctor.handle}`, appointmentError);
-
-    const { data: existingReview, error: reviewReadError } = await client
-      .from('reviews')
-      .select('id')
-      .eq('appointment_id', appointment?.id)
-      .maybeSingle();
-    fail(`read review for ${doctor.handle}`, reviewReadError);
-    if (existingReview?.id) continue;
 
     const { error: reviewError } = await client.from('reviews').insert({
       appointment_id: appointment?.id,
