@@ -216,6 +216,35 @@ async function main() {
       'PASS tenant role isolation: foreign organization membership grants no owner writes',
     );
 
+    // The platform admin is a governance role, not a clinician. It must be able to
+    // see the tenant itself and must never read a patient's appointments or records.
+    // This is asserted rather than assumed: the guards and the RLS policies both say
+    // no, and this is what keeps the /admin console from quietly gaining clinical data.
+    const superAdmin = randomUUID();
+    await pool.query('INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES($1,$2,$3)', [
+      superAdmin,
+      `verify-admin-${superAdmin}@example.test`,
+      JSON.stringify({ full_name: 'مدير المنصة' }),
+    ]);
+    await pool.query("UPDATE public.users SET role='super_admin' WHERE id=$1", [superAdmin]);
+
+    const adminOrgs = await asUser<{ id: string }>(superAdmin, 'SELECT id FROM organizations');
+    assert.ok(adminOrgs.length >= 2, 'PASS platform admin sees organizations for governance');
+    const adminRecords = await asUser<{ id: string }>(superAdmin, 'SELECT id FROM medical_records');
+    assert.equal(
+      adminRecords.length,
+      0,
+      'platform admin must not read medical records across tenants',
+    );
+    const adminAppointments = await asUser<{ id: string }>(
+      superAdmin,
+      'SELECT id FROM appointments',
+    );
+    assert.equal(adminAppointments.length, 0, 'platform admin must not read tenant appointments');
+    console.log(
+      'PASS platform admin: organizations visible, clinical records and appointments not visible',
+    );
+
     const scheduleRpc = 'SELECT replace_availability_atomic($1,$2,$3::jsonb)';
     const replacementShifts = [
       { day: 1, start: '09:00', end: '12:00', duration: 30, active: true },
