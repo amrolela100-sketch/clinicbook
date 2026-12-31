@@ -775,11 +775,15 @@
     font-size: 11px;
   }
   .public-announcement {
-    font-size: 9px;
-    gap: 8px;
-  }
-  .public-announcement > span:last-child {
     font-size: 11px;
+    gap: 0;
+    text-align: center;
+  }
+  /* One legible line on a phone: the second sentence and its divider wrapped into
+     three ragged lines with the divider stranded mid-sentence. */
+  .public-announcement > span:last-child,
+  .public-announcement .announcement-divider {
+    display: none;
   }
   .public-container {
     width: calc(100% - 44px);
