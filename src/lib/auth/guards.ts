@@ -24,13 +24,14 @@ export function canAccess(
   if (user.role === 'patient') {
     return user.id === resource.patientId;
   }
-  // 3. Clinical records: treating doctor within the same organization only
+  // 3. Clinical records: the treating doctor within the same organization only.
+  // A clinic owner counts only when they are the doctor on this appointment in
+  // their own organization, which is how a solo practice works. It grants them
+  // nothing on any other doctor's patients.
   if (kind === 'medical') {
-    return (
-      user.role === 'doctor' &&
-      user.id === resource.doctorId &&
-      user.organizationId === resource.organizationId
-    );
+    const isTreatingSelf =
+      user.id === resource.doctorId && user.organizationId === resource.organizationId;
+    return isTreatingSelf && (user.role === 'doctor' || user.role === 'clinic_owner');
   }
   // 4. Appointments: tenant isolation check
   if (user.organizationId !== resource.organizationId) {

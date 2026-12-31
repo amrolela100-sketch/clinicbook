@@ -229,7 +229,13 @@ export async function renderClinicRoute(route: string) {
         user.role !== 'clinic_owner'
       )
         redirect('/workspace/dashboard');
-      if (route.startsWith('/workspace/patients/') && user.role !== 'doctor')
+      // A solo owner is also a doctor, so the record page is open to owners too;
+      // the record itself is still gated per appointment by canAccess and by RLS.
+      if (
+        route.startsWith('/workspace/patients/') &&
+        user.role !== 'doctor' &&
+        user.role !== 'clinic_owner'
+      )
         redirect('/workspace/patients');
     }
   }

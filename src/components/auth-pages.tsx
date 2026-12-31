@@ -55,7 +55,9 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
   const [signUpConfirmPassword, setSignUpConfirmPassword] = useState('');
   const [showSignUpPassword, setShowSignUpPassword] = useState(false);
   const [showSignUpConfirmPassword, setShowSignUpConfirmPassword] = useState(false);
-  const [signUpRole, setSignUpRole] = useState<'patient' | 'clinic_owner'>('patient');
+  const [signUpRole, setSignUpRole] = useState<'patient' | 'clinic_owner' | 'solo_doctor'>(
+    'patient',
+  );
   const [signInErrors, setSignInErrors] = useState<{ email?: string; password?: string }>({});
   // Password reset request (email only; the link does the rest)
   const [resetEmail, setResetEmail] = useState('');
@@ -137,9 +139,9 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
           email,
           password: signUpPassword,
           phone: signUpPhone.trim() || undefined,
-          intent: signUpRole,
+          intent: signUpRole === 'patient' ? 'patient' : 'clinic_owner',
         },
-        nextParam,
+        signUpRole === 'solo_doctor' ? '/register-clinic?onboarding=1&solo=1' : nextParam,
       );
     } finally {
       setBusy(false);
@@ -328,7 +330,9 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
               <p>
                 {signUpRole === 'clinic_owner'
                   ? 'أنشئ حسابك، ثم نجهّز ملف المركز.'
-                  : 'أنشئ حسابك لإدارة مواعيدك وسجلاتك الطبية.'}
+                  : signUpRole === 'solo_doctor'
+                    ? 'أنشئ حسابك، ثم نجهّز عيادتك الخاصة.'
+                    : 'أنشئ حسابك لإدارة مواعيدك وسجلاتك الطبية.'}
               </p>
 
               <form onSubmit={handleSignUp} noValidate>
@@ -353,10 +357,27 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
                     <Building2 size={20} strokeWidth={1.6} />
                     <span>عيادة أو مركز طبي</span>
                   </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={signUpRole === 'solo_doctor'}
+                    className={signUpRole === 'solo_doctor' ? 'selected' : ''}
+                    onClick={() => setSignUpRole('solo_doctor')}
+                  >
+                    <Stethoscope size={20} strokeWidth={1.6} />
+                    <span>طبيب بعيادة خاصة</span>
+                  </button>
                 </div>
                 {signUpRole === 'clinic_owner' && (
                   <p className="muted auth-role-hint">
                     بعد إنشاء الحساب: بيانات المركز والطبيب الأول والترخيص، في ثلاث خطوات قصيرة.
+                  </p>
+                )}
+                {signUpRole === 'solo_doctor' && (
+                  <p className="muted auth-role-hint">
+                    عيادتك الخاصة: نجهّز لك عيادة باسمك على الباقة الفردية، وتكون أنت طبيبها،
+                    فتستقبل الحجوزات وتكتب سجلاتك بنفسك. وإن كنت تعمل في عيادة قائمة، فالعيادة تنشئ
+                    حسابك وتدعوك إليه بالبريد.
                   </p>
                 )}
                 <Field label="الاسم الكامل">

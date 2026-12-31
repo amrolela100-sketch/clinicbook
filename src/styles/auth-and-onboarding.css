@@ -172,7 +172,8 @@
 /* Symmetrical role selector for registration */
 .auth-role-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* Three entry points: patient, clinic, and a doctor practising alone. */
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 12px;
   margin-bottom: 20px;
 }

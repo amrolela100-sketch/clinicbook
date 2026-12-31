@@ -323,7 +323,10 @@ export async function executeSupabaseAction(
     case 'medical': {
       const b = medicalSchema.parse(payload);
 
-      if (user.role !== 'doctor') {
+      // A clinic owner may record an encounter only when they are themselves the
+      // doctor on it; the appointment's doctor_id is checked against the caller
+      // below, so this is the solo practice and never someone else's patient.
+      if (user.role !== 'doctor' && user.role !== 'clinic_owner') {
         throw new SupabaseActionError('غير مصرح لك بتسجيل السجل الطبي.', 403, 'FORBIDDEN');
       }
 
