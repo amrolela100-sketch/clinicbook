@@ -35,6 +35,8 @@ function translateAuthError(msg: string): string {
     return 'محاولات كثيرة جداً. حاول بعد قليل.';
   if (msg.includes('password') && msg.includes('short'))
     return 'كلمة المرور قصيرة جداً (6 أحرف على الأقل).';
+  if (msg.includes('not valid JSON') || msg.includes('<!doctype') || msg.includes('<!DOCTYPE'))
+    return 'محاولات كثيرة، جرّب بعد شوي.';
   if (msg.includes('fetch failed') || msg.includes('ENOTFOUND') || msg.includes('NetworkError'))
     return 'تعذر الاتصال بخادم السحابة (Supabase). يرجى التحقق من إعدادات الربط والإنترنت.';
   return msg;
