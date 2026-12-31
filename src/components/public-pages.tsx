@@ -217,6 +217,17 @@ export function Home() {
   const { data } = useApp();
   const [city, setCity] = useState('دمشق'),
     [specialty, setSpecialty] = useState('');
+  // Social proof is derived from the doctors the directory actually returned, and
+  // the block stays hidden while nobody has been reviewed.
+  const ratedDoctors = (data?.doctors ?? []).filter(
+    (doctor) => doctor.verified && doctor.reviews > 0 && doctor.rating > 0,
+  );
+  const reviewCount = ratedDoctors.reduce((total, doctor) => total + doctor.reviews, 0);
+  const averageRating =
+    reviewCount > 0
+      ? ratedDoctors.reduce((total, doctor) => total + doctor.rating * doctor.reviews, 0) /
+        reviewCount
+      : 0;
   return (
     <>
       <section className="hero public-container">
@@ -320,22 +331,24 @@ export function Home() {
             </div>
             <span className="floating-stroke" />
           </div>
-          <div className="floating-rating">
-            <div className="star-row">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <Star key={n} size={13} fill="currentColor" />
-              ))}
+          {reviewCount > 0 && (
+            <div className="floating-rating">
+              <div className="star-row">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <Star key={n} size={13} fill="currentColor" />
+                ))}
+              </div>
+              <strong dir="ltr">
+                {averageRating.toFixed(1)} <small>/ 5</small>
+              </strong>
+              <span>{reviewCount > 2 ? `${reviewCount} تقييمًا من المرضى` : 'تقييمات المرضى'}</span>
+              <div className="avatar-stack">
+                {ratedDoctors.slice(0, 3).map((doctor) => (
+                  <DoctorAvatar key={doctor.id} image={doctor.image} name={doctor.name} size="sm" />
+                ))}
+              </div>
             </div>
-            <strong dir="ltr">
-              4.9 <small>/ 5</small>
-            </strong>
-            <span>أعلى تقييمات رضا المرضى</span>
-            <div className="avatar-stack">
-              {['doctor-1.jpg', 'doctor-2.jpg', 'doctor-3.jpg'].map((image, i) => (
-                <DoctorAvatar key={image} image={image} name={'طبيب ' + i} size="sm" />
-              ))}
-            </div>
-          </div>
+          )}
           <svg className="visual-scribble" viewBox="0 0 110 80">
             <path
               d="M8 25C35-5 87 5 78 33S32 65 37 44s61-16 64 26"
