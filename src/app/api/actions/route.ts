@@ -137,6 +137,8 @@ export async function POST(request: Request) {
           email: z.string().email(),
           license: text,
           tier: z.enum(['solo_starter', 'clinic_pro']),
+          specialty: z.string().trim().min(2).max(60).optional(),
+          address: z.string().trim().min(2).max(200).optional(),
         })
         .parse(p);
 
@@ -169,6 +171,7 @@ export async function POST(request: Request) {
             city: b.city,
             district: b.district,
             phone: b.phone,
+            address: b.address,
             license: b.license,
             tier: b.tier,
             status: 'pending',
@@ -199,7 +202,7 @@ export async function POST(request: Request) {
             clinic: b.name,
             city: b.city,
             district: b.district,
-            specialty: 'الطب العام',
+            specialty: b.specialty ?? 'الطب العام',
             fee: 25,
             followUpFee: 15,
             rating: 4.8,

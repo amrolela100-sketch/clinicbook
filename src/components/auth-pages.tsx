@@ -507,9 +507,24 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
     </div>
   );
 }
+const DEFAULT_SPECIALTIES = [
+  'الطب العام',
+  'طب الأطفال',
+  'طب الأسنان',
+  'القلب والأوعية',
+  'الأمراض الجلدية',
+  'طب العيون',
+];
+
 export function Onboarding() {
   const { act, data } = useApp();
   const authUser = data?.user;
+  // Prefer the specialties the database actually has; the constant is a fallback
+  // for a first render or an unreachable directory.
+  const fromDirectory = (data?.references ?? [])
+    .filter((reference) => reference.type === 'specialty')
+    .map((reference) => reference.name);
+  const specialtyOptions = fromDirectory.length > 0 ? fromDirectory : DEFAULT_SPECIALTIES;
   const [step, setStep] = useState(1),
     [busy, setBusy] = useState(false),
     [done, setDone] = useState(false);
@@ -517,7 +532,9 @@ export function Onboarding() {
     name: '',
     city: 'دمشق',
     district: '',
+    address: '',
     phone: '',
+    specialty: 'الطب العام',
     doctorName: '',
     email: authUser?.email ?? '',
     license: '',
@@ -658,6 +675,15 @@ export function Onboarding() {
                       placeholder="+963"
                     />
                   </Field>
+                  <Field label="عنوان المركز (الشارع والبناء)">
+                    <input
+                      required
+                      minLength={3}
+                      value={form.address}
+                      onChange={(e) => change('address', e.target.value)}
+                      placeholder="مثل: شارع بغداد، بناء ١٢"
+                    />
+                  </Field>
                 </>
               ) : step === 2 ? (
                 <>
@@ -668,6 +694,17 @@ export function Onboarding() {
                       value={form.doctorName}
                       onChange={(e) => change('doctorName', e.target.value)}
                     />
+                  </Field>
+                  <Field label="تخصص الطبيب الأول">
+                    <select
+                      required
+                      value={form.specialty}
+                      onChange={(e) => change('specialty', e.target.value)}
+                    >
+                      {specialtyOptions.map((specialty) => (
+                        <option key={specialty}>{specialty}</option>
+                      ))}
+                    </select>
                   </Field>
                   <Field label="البريد الإلكتروني للطبيب الأول">
                     <input

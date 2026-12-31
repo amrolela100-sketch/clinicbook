@@ -102,6 +102,8 @@ export async function executeSupabaseAction(
           email: z.string().email(),
           license: text,
           tier: z.literal('solo_starter'),
+          specialty: z.string().trim().min(2).max(60).optional(),
+          address: z.string().trim().min(2).max(200).optional(),
         })
         .parse(payload);
 
@@ -211,6 +213,8 @@ export async function executeSupabaseAction(
         p_doctor_user_id: dedicatedDoctorId,
         p_doctor_email: isSeparateDoctorEmail ? b.email.trim() : user.email,
         p_doctor_name: cleanedDoctorName,
+        p_specialty_name: b.specialty ?? null,
+        p_address: b.address ?? null,
       });
 
       if (rpcErr) {
