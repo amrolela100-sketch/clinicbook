@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { createHash } from 'node:crypto';
 import { fetchAppData } from '@/lib/services/app-data-service';
+import { RATE_LIMIT_CONFIGS } from '@/lib/rate-limit';
+import { limitHttpRequest } from '@/lib/http-rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,6 +28,9 @@ function dataResponse(data: unknown, request?: Request) {
 }
 
 export async function GET(request: Request) {
+  const rateResponse = await limitHttpRequest(request, '/api/data', RATE_LIMIT_CONFIGS.dataRead);
+  if (rateResponse) return rateResponse;
+
   try {
     return dataResponse(await fetchAppData(), request);
   } catch {

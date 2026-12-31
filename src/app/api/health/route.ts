@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { demoEnabled } from '@/lib/auth/session';
 import { createSupabaseAdmin } from '@/lib/supabase/admin';
+import { RATE_LIMIT_CONFIGS } from '@/lib/rate-limit';
+import { limitHttpRequest } from '@/lib/http-rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,7 +49,10 @@ async function databaseIsHealthy(): Promise<boolean> {
   }
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const rateResponse = await limitHttpRequest(request, '/api/health', RATE_LIMIT_CONFIGS.health);
+  if (rateResponse) return rateResponse;
+
   const database = await databaseIsHealthy().catch(() => false);
   const healthy = database;
 

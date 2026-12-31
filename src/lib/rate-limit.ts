@@ -146,6 +146,12 @@ export const RATE_LIMIT_CONFIGS = {
   // Bound all action traffic before authentication, then the verified actor separately.
   actions: { limit: 120, windowMs: 60 * 1000 },
   actionActor: { limit: 60, windowMs: 60 * 1000 },
+  // Public page snapshot: one read per navigation plus background revalidation.
+  dataRead: { limit: 240, windowMs: 60 * 1000 },
+  // Availability lookups while a patient moves between dates and doctors.
+  slots: { limit: 60, windowMs: 60 * 1000 },
+  // Uptime probes from monitors and the platform.
+  health: { limit: 120, windowMs: 60 * 1000 },
 } as const;
 
 /** Reset rate limit store (useful for tests) */

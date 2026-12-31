@@ -1,9 +1,14 @@
 import { demoEnabled } from '@/lib/auth/session';
 import { NextResponse } from 'next/server';
 import { getSupabaseSlots } from '@/lib/services/supabase-booking-service';
+import { RATE_LIMIT_CONFIGS } from '@/lib/rate-limit';
+import { limitHttpRequest } from '@/lib/http-rate-limit';
 import { z } from 'zod';
 
 export async function GET(request: Request) {
+  const rateResponse = await limitHttpRequest(request, '/api/slots', RATE_LIMIT_CONFIGS.slots);
+  if (rateResponse) return rateResponse;
+
   const url = new URL(request.url);
   const q = Object.fromEntries(url.searchParams);
   const p = z
