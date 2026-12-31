@@ -1,18 +1,25 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { rpcMock, rpcResponseMock, abortSignalMock, createSupabaseAdminMock } = vi.hoisted(() => ({
-  rpcMock: vi.fn(),
-  rpcResponseMock: vi.fn(),
-  abortSignalMock: vi.fn(),
-  createSupabaseAdminMock: vi.fn(),
-}));
+const { rpcMock, rpcResponseMock, abortSignalMock, createSupabaseAdminMock, limitHttpRequestMock } =
+  vi.hoisted(() => ({
+    rpcMock: vi.fn(),
+    rpcResponseMock: vi.fn(),
+    abortSignalMock: vi.fn(),
+    createSupabaseAdminMock: vi.fn(),
+    limitHttpRequestMock: vi.fn(),
+  }));
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/supabase/admin', () => ({
   createSupabaseAdmin: createSupabaseAdminMock,
 }));
+vi.mock('@/lib/http-rate-limit', () => ({ limitHttpRequest: limitHttpRequestMock }));
 
 import { GET as healthGet } from '@/app/api/health/route';
+import { RATE_LIMIT_CONFIGS } from '@/lib/rate-limit';
+
+// The route is rate limited per request, so every call needs one.
+const healthRequest = () => new Request('http://localhost:3000/api/health');
 
 function productionMode() {
   vi.stubEnv('NODE_ENV', 'production');
@@ -45,6 +52,8 @@ describe('GET /api/health', () => {
     abortSignalMock.mockReset();
     createSupabaseAdminMock.mockReset();
     createSupabaseAdminMock.mockReturnValue({ rpc: rpcMock });
+    limitHttpRequestMock.mockReset();
+    limitHttpRequestMock.mockResolvedValue(null);
     rpcMock.mockImplementation(() => {
       const response = Promise.resolve(rpcResponseMock());
       return {
@@ -66,7 +75,7 @@ describe('GET /api/health', () => {
   it('reports healthy in demo mode without querying Supabase', async () => {
     vi.stubEnv('CLINICBOOK_MODE', 'demo');
 
-    const res = await healthGet();
+    const res = await healthGet(healthRequest());
 
     expect(res.status).toBe(200);
     expect(res.headers.get('Cache-Control')).toBe('no-store, max-age=0');
@@ -88,7 +97,7 @@ describe('GET /api/health', () => {
       error: null,
     });
 
-    const res = await healthGet();
+    const res = await healthGet(healthRequest());
 
     expect(res.status).toBe(200);
     expect(res.headers.get('Cache-Control')).toBe('no-store, max-age=0');
@@ -105,7 +114,7 @@ describe('GET /api/health', () => {
       error: null,
     });
 
-    const res = await healthGet();
+    const res = await healthGet(healthRequest());
 
     expect(res.status).toBe(503);
     expect(await res.json()).toMatchObject({
@@ -125,7 +134,7 @@ describe('GET /api/health', () => {
       },
     });
 
-    await expectHealthResponse(await healthGet(), false);
+    await expectHealthResponse(await healthGet(healthRequest()), false);
   });
 
   it('reports degraded when the healthcheck RPC returns an error', async () => {
@@ -135,7 +144,7 @@ describe('GET /api/health', () => {
       error: { message: 'connection refused: secret-dsn' },
     });
 
-    const res = await healthGet();
+    const res = await healthGet(healthRequest());
 
     expect(res.status).toBe(503);
     const raw = await res.text();
@@ -155,7 +164,7 @@ describe('GET /api/health', () => {
     productionMode();
     rpcResponseMock.mockResolvedValue(response);
 
-    const res = await healthGet();
+    const res = await healthGet(healthRequest());
 
     expect(res.status).toBe(503);
     const body = await res.json();
@@ -184,7 +193,7 @@ describe('GET /api/health', () => {
     );
 
     let settled = false;
-    const pending = healthGet().then((response) => {
+    const pending = healthGet(healthRequest()).then((response) => {
       settled = true;
       return response;
     });
@@ -209,7 +218,7 @@ describe('GET /api/health', () => {
     vi.stubEnv('CLINICBOOK_MODE', undefined);
     vi.stubEnv('FORCE_SUPABASE', undefined);
 
-    const res = await healthGet();
+    const res = await healthGet(healthRequest());
 
     expect(res.status).toBe(503);
     expect(res.headers.get('content-type')).toContain('application/json');
@@ -227,7 +236,7 @@ describe('GET /api/health', () => {
       throw new Error('Supabase admin is not configured: secret-key');
     });
 
-    const res = await healthGet();
+    const res = await healthGet(healthRequest());
 
     expect(res.status).toBe(503);
     const raw = await res.text();
@@ -241,7 +250,7 @@ describe('GET /api/health', () => {
   it('never exposes mode, AI configuration, schema details, or latency', async () => {
     vi.stubEnv('CLINICBOOK_MODE', 'demo');
 
-    const body = await (await healthGet()).json();
+    const body = await (await healthGet(healthRequest())).json();
     const raw = JSON.stringify(body);
 
     expect(Object.keys(body).sort()).toEqual(['checks', 'service', 'status', 'timestamp']);
@@ -251,5 +260,38 @@ describe('GET /api/health', () => {
     expect(raw).not.toContain('schema');
     expect(raw).not.toContain('latency');
     expect(raw).not.toContain('databaseConfigured');
+  });
+
+  it('applies the health rate limit before it touches the database', async () => {
+    productionMode();
+    rpcResponseMock.mockResolvedValue({
+      data: { ok: true, schema: '20261111000012' },
+      error: null,
+    });
+    const request = healthRequest();
+
+    const res = await healthGet(request);
+
+    expect(res.status).toBe(200);
+    expect(limitHttpRequestMock).toHaveBeenCalledWith(
+      request,
+      '/api/health',
+      RATE_LIMIT_CONFIGS.health,
+    );
+  });
+
+  it('returns the limiter response unchanged and skips the database when throttled', async () => {
+    productionMode();
+    const limited = new Response(
+      JSON.stringify({ success: false, code: 'RATE_LIMITED', error: 'محاولات كثيرة جداً.' }),
+      { status: 429, headers: { 'Retry-After': '30' } },
+    );
+    limitHttpRequestMock.mockResolvedValue(limited);
+
+    const res = await healthGet(healthRequest());
+
+    expect(res.status).toBe(429);
+    expect(res.headers.get('Retry-After')).toBe('30');
+    expect(rpcMock).not.toHaveBeenCalled();
   });
 });
