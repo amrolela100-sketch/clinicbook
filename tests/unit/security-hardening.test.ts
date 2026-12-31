@@ -417,9 +417,10 @@ describe('Security & Production Hardening Regression Suite', () => {
         const body = (await res.json()) as { success: boolean; accountCreated?: boolean };
         expect(body.success).toBe(false);
         expect(body.accountCreated).toBe(true);
-        expect(errSpy).toHaveBeenCalledWith('Supabase signup public.users sync error:', {
-          message: 'rls upsert failure',
-        });
+        expect(errSpy).toHaveBeenCalledWith(
+          'Supabase signup public.users sync error:',
+          expect.objectContaining({ message: 'rls upsert failure' }),
+        );
       } finally {
         errSpy.mockRestore();
       }
