@@ -820,13 +820,14 @@
     gap: 7px;
   }
   .hero-search .btn > span {
-    display: none;
+    font-size: 11px;
   }
   .hero-search .btn > svg {
-    width: 20px;
+    width: 18px;
   }
   .hero-search .btn {
-    padding-inline: 15px;
+    padding-inline: 13px;
+    gap: 6px;
   }
   .hero-assurance {
     font-size: 11px;
