@@ -74,11 +74,13 @@ test.describe('Auth Flow, Role Grid, Password Toggles & Navigation Redirection',
     await expect(clinicBtn).toHaveAttribute('aria-checked', 'true');
     await expect(clinicBtn).toHaveClass(/selected/);
 
-    // Fill form with valid credentials
+    // Fill form with valid credentials. A clinic account asks for its phone and
+    // its clinic name here, because onboarding carries both forward.
     const ownerEmail = `owner-${Date.now()}@clinicbook.demo`;
     await page.getByLabel('الاسم الكامل').fill('د. غياث البكري');
+    await page.getByLabel('رقم الهاتف', { exact: true }).fill('0933112233');
+    await page.getByLabel('اسم المركز أو العيادة').fill('مركز الأمل الطبي');
     await page.getByLabel('البريد الإلكتروني').fill(ownerEmail);
-    await page.getByLabel('رقم الهاتف (اختياري)').fill('0933112233');
 
     const passwordInputs = page.locator('form input[placeholder="••••••••"]');
     await passwordInputs.nth(0).fill('ownerSecret123');
@@ -99,10 +101,10 @@ test.describe('Auth Flow, Role Grid, Password Toggles & Navigation Redirection',
     // server-rendered markup loses the values when hydration replaces it.
     await loaded(page);
     await expect(page.locator('.onboarding-intro')).toBeVisible();
-    await expect(page.getByLabel('اسم المركز أو العيادة')).toBeVisible();
+    // The clinic name typed at sign-up is carried in, not asked a second time.
+    await expect(page.getByLabel('اسم المركز أو العيادة')).toHaveValue('مركز الأمل الطبي');
 
     // Fill Step 1
-    await page.getByLabel('اسم المركز أو العيادة').fill('مركز الأمل الطبي');
     await page.getByLabel('الحي').fill('القصاع');
     await page.getByLabel('هاتف المركز').fill('+963 11 223 3445');
     await page.getByLabel('عنوان المركز (الشارع والبناء)').fill('شارع بغداد، بناء ١٢');
