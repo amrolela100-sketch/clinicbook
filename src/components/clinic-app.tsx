@@ -11,6 +11,9 @@ const Login = dynamic(() => import('./auth-pages').then((m) => m.Login), {
 const Onboarding = dynamic(() => import('./auth-pages').then((m) => m.Onboarding), {
   loading: () => <Loading />,
 });
+const AccountPage = dynamic(() => import('./account-page').then((m) => m.AccountPage), {
+  loading: () => <Loading />,
+});
 const WorkspaceShell = dynamic(() => import('./workspace-shell').then((m) => m.WorkspaceShell), {
   loading: () => <Loading />,
 });
@@ -108,6 +111,7 @@ export function ClinicApp({ route, demoMode = false }: { route: string; demoMode
   else if (route === '/search') page = <SearchPage />;
   else if (route === '/register-clinic') page = <Onboarding />;
   else if (route === '/my-appointments') page = <MyAppointments />;
+  else if (route === '/account') page = <AccountPage />;
   else page = <DoctorPage key={route} id={route.split('/').pop()!} />;
   return (
     <MotionConfig reducedMotion="user">

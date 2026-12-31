@@ -158,16 +158,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
         </nav>
         <div className="public-nav-actions">
           {data?.user ? (
-            <Link
-              href={
-                data.user.role === 'patient'
-                  ? '/my-appointments'
-                  : data.user.role === 'super_admin'
-                    ? '/admin'
-                    : '/workspace/dashboard'
-              }
-              className="nav-account"
-            >
+            <Link href="/account" className="nav-account">
               <Avatar name={data.user.name} size="sm" />
               <span>حسابي</span>
             </Link>

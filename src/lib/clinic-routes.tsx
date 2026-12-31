@@ -101,6 +101,13 @@ export async function metadataForClinicRoute(route: string): Promise<Metadata> {
     };
   }
 
+  if (route === '/account') {
+    return {
+      title: 'حسابي | ClinicBook',
+      description: 'بيانات حسابك في كلينك بوك.',
+    };
+  }
+
   if (route === '/login') {
     return {
       title: 'تسجيل الدخول | ClinicBook',
@@ -141,6 +148,7 @@ export async function renderClinicRoute(route: string) {
     '/',
     '/search',
     '/login',
+    '/account',
     '/register-clinic',
     '/my-appointments',
     '/admin',
@@ -170,6 +178,7 @@ export async function renderClinicRoute(route: string) {
     route.startsWith('/workspace') ||
     route === '/admin' ||
     route === '/my-appointments' ||
+    route === '/account' ||
     route === '/register-clinic'
   ) {
     const user = await currentUser();
