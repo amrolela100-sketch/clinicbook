@@ -151,9 +151,11 @@ test.describe('Auth Flow, Role Grid, Password Toggles & Navigation Redirection',
     await expect(page).toHaveURL(/\/search/);
     await loaded(page);
 
-    // Verify patient header shows "مواعيدي" and logout button
-    await expect(page.locator('.public-nav-actions').getByText('مواعيدي')).toBeVisible();
-    const logoutBtn = page.locator('.public-nav-actions button[title="تسجيل الخروج"]');
+    // The header carries the patient's appointments link and the one sign-out control.
+    const header = page.locator('.public-header');
+    await expect(header.getByRole('link', { name: 'مواعيدي' })).toBeVisible();
+    await expect(header.getByText('تسجيل الخروج')).toHaveCount(1);
+    const logoutBtn = header.getByRole('button', { name: 'تسجيل الخروج' });
     await expect(logoutBtn).toBeVisible();
 
     // Click logout
