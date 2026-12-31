@@ -28,7 +28,9 @@
     "test:production": "playwright test --config=playwright.production.config.ts",
     "audit:production": "npm audit --omit=dev --audit-level=high",
     "audit": "npm audit --audit-level=high",
-    "test:postgres": "tsx tests/postgres/verify.ts"
+    "test:postgres": "tsx tests/postgres/verify.ts",
+    "seed:demo": "tsx scripts/seed-demo-supabase.ts",
+    "seed:demo:teardown": "tsx scripts/teardown-demo-supabase.ts"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.15",
