@@ -51,6 +51,9 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
   const [fullName, setFullName] = useState('');
   const [signUpEmail, setSignUpEmail] = useState('');
   const [signUpPhone, setSignUpPhone] = useState('');
+  // What the chosen role actually needs beyond an account.
+  const [signUpClinicName, setSignUpClinicName] = useState('');
+  const [signUpSpecialty, setSignUpSpecialty] = useState('الطب العام');
   const [signUpPassword, setSignUpPassword] = useState('');
   const [signUpConfirmPassword, setSignUpConfirmPassword] = useState('');
   const [showSignUpPassword, setShowSignUpPassword] = useState(false);
@@ -67,6 +70,8 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
     email?: string;
     password?: string;
     confirmPassword?: string;
+    phone?: string;
+    clinicName?: string;
   }>({});
 
   // A clinic owner arriving from a "register your clinic" call to action starts
@@ -129,6 +134,11 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
     if (!signUpConfirmPassword) errors.confirmPassword = 'أكّد كلمة المرور.';
     else if (signUpPassword !== signUpConfirmPassword)
       errors.confirmPassword = 'كلمتا المرور غير متطابقتين.';
+    // A clinic or a doctor is reached by phone for their bookings; a patient is not.
+    if (signUpRole !== 'patient' && signUpPhone.trim().length < 7)
+      errors.phone = 'رقم الهاتف مطلوب ليصلك الحجز والتنبيهات.';
+    if (signUpRole === 'clinic_owner' && signUpClinicName.trim().length < 2)
+      errors.clinicName = 'أدخل اسم المركز أو العيادة.';
     setSignUpErrors(errors);
     if (errors.fullName || errors.email || errors.password || errors.confirmPassword) return;
     setBusy(true);
@@ -141,7 +151,11 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
           phone: signUpPhone.trim() || undefined,
           intent: signUpRole === 'patient' ? 'patient' : 'clinic_owner',
         },
-        signUpRole === 'solo_doctor' ? '/register-clinic?onboarding=1&solo=1' : nextParam,
+        signUpRole === 'clinic_owner'
+          ? `/register-clinic?onboarding=1&clinic=${encodeURIComponent(signUpClinicName.trim())}&phone=${encodeURIComponent(signUpPhone.trim())}`
+          : signUpRole === 'solo_doctor'
+            ? `/register-clinic?onboarding=1&solo=1&specialty=${encodeURIComponent(signUpSpecialty)}&phone=${encodeURIComponent(signUpPhone.trim())}`
+            : nextParam,
       );
     } finally {
       setBusy(false);
@@ -404,7 +418,7 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
                     </small>
                   )}
                 </Field>
-                <Field label="رقم الهاتف (اختياري)">
+                <Field label={signUpRole === 'patient' ? 'رقم الهاتف (اختياري)' : 'رقم الهاتف'}>
                   <div className="input-icon" dir="ltr">
                     <Phone size={18} />
                     <input
@@ -413,9 +427,59 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
                       onChange={(e) => setSignUpPhone(e.target.value)}
                       placeholder="09xxxxxxxx"
                       dir="ltr"
+                      aria-invalid={Boolean(signUpErrors.phone)}
+                      aria-describedby={signUpErrors.phone ? 'signup-phone-error' : undefined}
                     />
                   </div>
+                  {signUpErrors.phone && (
+                    <small className="field-error" id="signup-phone-error" role="alert">
+                      {signUpErrors.phone}
+                    </small>
+                  )}
                 </Field>
+                {signUpRole === 'clinic_owner' && (
+                  <Field label="اسم المركز أو العيادة">
+                    <div className="input-icon">
+                      <Building2 size={18} />
+                      <input
+                        id="signup-clinic"
+                        type="text"
+                        required
+                        value={signUpClinicName}
+                        onChange={(e) => {
+                          setSignUpClinicName(e.target.value);
+                          if (signUpErrors.clinicName)
+                            setSignUpErrors((prev) => ({ ...prev, clinicName: undefined }));
+                        }}
+                        placeholder="مثال: مركز الأمل الطبي"
+                        aria-invalid={Boolean(signUpErrors.clinicName)}
+                        aria-describedby={
+                          signUpErrors.clinicName ? 'signup-clinic-error' : undefined
+                        }
+                      />
+                    </div>
+                    {signUpErrors.clinicName && (
+                      <small className="field-error" id="signup-clinic-error" role="alert">
+                        {signUpErrors.clinicName}
+                      </small>
+                    )}
+                  </Field>
+                )}
+                {signUpRole === 'solo_doctor' && (
+                  <Field label="التخصص">
+                    <select
+                      id="signup-specialty"
+                      value={signUpSpecialty}
+                      onChange={(e) => setSignUpSpecialty(e.target.value)}
+                    >
+                      {DEFAULT_SPECIALTIES.map((option) => (
+                        <option key={option} value={option}>
+                          {option}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                )}
                 <Field label="البريد الإلكتروني">
                   <div className="input-icon" dir="ltr">
                     <Mail size={18} />
@@ -645,14 +709,37 @@ export function Onboarding() {
     license: '',
     tier: 'solo_starter',
   });
+  // A patient who lands here is asking to become a clinic owner: say so plainly
+  // instead of showing them another role's form as if it were their own page.
+  const [patientConfirmed, setPatientConfirmed] = useState(false);
+  const isPatient = authUser?.role === 'patient';
+
   useEffect(() => {
     if (authUser) {
       setForm((f) => ({
         ...f,
         email: f.email || authUser.email || '',
+        doctorName: f.doctorName || authUser.name || '',
       }));
     }
   }, [authUser]);
+
+  // The sign-up form already asked this role for these; do not ask twice.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const clinic = params.get('clinic');
+    const specialty = params.get('specialty');
+    const phone = params.get('phone');
+    const solo = params.get('solo') === '1';
+    setForm((f) => ({
+      ...f,
+      name: clinic ? clinic : f.name,
+      specialty: specialty ?? f.specialty,
+      phone: phone ? phone : f.phone,
+      tier: solo ? 'solo_starter' : f.tier,
+    }));
+  }, []);
   const change = (key: string, value: string) => setForm((f) => ({ ...f, [key]: value }));
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -664,6 +751,35 @@ export function Onboarding() {
     if (await act('onboard', form, 'تم إنشاء المركز وإرسال طلب الاعتماد')) setDone(true);
     setBusy(false);
   }
+  // A patient who opens this page is not looking at their own account page: they
+  // are asking to turn their account into a clinic. Say that in those words, and
+  // let them decide, before any clinic form appears.
+  if (isPatient && !patientConfirmed) {
+    return (
+      <div className="onboarding-page public-container">
+        <div className="onboarding-form card onboarding-card">
+          <span className="eyebrow">أنت مسجل الدخول كمريض</span>
+          <h2>هل تريد تحويل حسابك إلى عيادة؟</h2>
+          <p>
+            هذا النموذج ليس صفحة حسابك، بل طلب إنشاء عيادة أو مركز طبي. إن أكملته يصبح حسابك حساب
+            مالك عيادة، وتنتقل مواعيدك كمراجع إلى مساحة العمل، ويبقى بريدك وكلمة مرورك كما هما.
+          </p>
+          <Button className="full-width" type="button" onClick={() => setPatientConfirmed(true)}>
+            <Building2 size={17} />
+            أنشئ عيادتي بهذا الحساب
+          </Button>
+          <p className="muted" style={{ marginTop: 12 }}>
+            إن كنت تريد البقاء مريضًا فقط،{' '}
+            <Link href="/my-appointments" className="text-link">
+              عُد إلى مواعيدي
+            </Link>
+            .
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="onboarding-page public-container">
       <div className="onboarding-intro">
