@@ -1,12 +1,27 @@
 import 'server-only';
-import { z } from 'zod';
+import {
+  transitionSchema,
+  paymentSchema,
+  medicalSchema,
+  scheduleSchema,
+  exceptionSchema,
+  teamSchema,
+  branchSchema,
+  doctorFeeSchema,
+  settingsSchema,
+  reviewSchema,
+  notificationSchema,
+  billingRequestSchema,
+  verifySchema,
+  subscriptionSchema,
+  referenceSchema,
+  onboardingSoloSchema,
+} from '../action-schemas';
 import { randomUUID } from 'node:crypto';
 import type { User, ActionResult } from '../types';
 import { canAccess } from '../auth/guards';
 import { cleanDoctorName } from '../format';
 import type { SupabaseClient } from '@supabase/supabase-js';
-
-const text = z.string().trim().min(2).max(150);
 
 export class SupabaseActionError extends Error {
   constructor(
@@ -58,20 +73,7 @@ export async function executeSupabaseAction(
 
   switch (action) {
     case 'transition': {
-      const b = z
-        .object({
-          id: text,
-          status: z.enum([
-            'confirmed',
-            'rejected',
-            'cancelled',
-            'checked_in',
-            'completed',
-            'no_show',
-          ]),
-          reason: z.string().max(500).default(''),
-        })
-        .parse(payload);
+      const b = transitionSchema.parse(payload);
 
       const { transitionSupabaseAppointment } = await import('./supabase-booking-service');
       const result = await transitionSupabaseAppointment(b.id, b.status, b.reason);
@@ -92,20 +94,7 @@ export async function executeSupabaseAction(
     }
 
     case 'onboard': {
-      const b = z
-        .object({
-          name: text,
-          city: text,
-          district: text,
-          phone: z.string().min(7).max(25),
-          doctorName: text,
-          email: z.string().email(),
-          license: text,
-          tier: z.literal('solo_starter'),
-          specialty: z.string().trim().min(2).max(60).optional(),
-          address: z.string().trim().min(2).max(200).optional(),
-        })
-        .parse(payload);
+      const b = onboardingSoloSchema.parse(payload);
 
       if (user.organizationId) {
         throw new SupabaseActionError('تم إنشاء المركز مسبقاً.', 409, 'ALREADY_EXISTS');
@@ -268,7 +257,7 @@ export async function executeSupabaseAction(
     }
 
     case 'payment': {
-      const b = z.object({ id: text }).parse(payload);
+      const b = paymentSchema.parse(payload);
       if (!['doctor', 'receptionist', 'clinic_owner'].includes(user.role)) {
         throw new SupabaseActionError('غير مصرح لك بتنفيذ هذا الإجراء.', 403, 'FORBIDDEN');
       }
@@ -332,28 +321,7 @@ export async function executeSupabaseAction(
     }
 
     case 'medical': {
-      const b = z
-        .object({
-          appointmentId: text,
-          diagnosis: text,
-          complaint: z.string().max(1000).default(''),
-          notes: z.string().max(3000).default(''),
-          medications: z
-            .array(
-              z.object({
-                id: z.string().optional(),
-                name: text,
-                dose: text,
-                frequency: text,
-                duration: text,
-              }),
-            )
-            .max(20)
-            .default([]),
-          followUp: z.string().default(''),
-          visible: z.boolean().default(true),
-        })
-        .parse(payload);
+      const b = medicalSchema.parse(payload);
 
       if (user.role !== 'doctor') {
         throw new SupabaseActionError('غير مصرح لك بتسجيل السجل الطبي.', 403, 'FORBIDDEN');
@@ -438,30 +406,7 @@ export async function executeSupabaseAction(
     }
 
     case 'schedule': {
-      const b = z
-        .object({
-          doctorId: text,
-          clinicId: z.string().uuid().optional(),
-          shifts: z
-            .array(
-              z.object({
-                day: z.number().int().min(0).max(6),
-                start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
-                end: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
-                duration: z.union([
-                  z.literal(10),
-                  z.literal(15),
-                  z.literal(20),
-                  z.literal(30),
-                  z.literal(45),
-                  z.literal(60),
-                ]),
-                active: z.boolean(),
-              }),
-            )
-            .max(21),
-        })
-        .parse(payload);
+      const b = scheduleSchema.parse(payload);
 
       const isDocSelf = user.role === 'doctor' && user.id === b.doctorId;
       let targetOrgId = user.organizationId;
@@ -571,14 +516,7 @@ export async function executeSupabaseAction(
     }
 
     case 'exception': {
-      const b = z
-        .object({
-          doctorId: text,
-          start: z.string().datetime(),
-          end: z.string().datetime(),
-          reason: text,
-        })
-        .parse(payload);
+      const b = exceptionSchema.parse(payload);
 
       const isDocSelf = user.role === 'doctor' && user.id === b.doctorId;
       let targetOrgId = user.organizationId;
@@ -676,17 +614,7 @@ export async function executeSupabaseAction(
         throw new SupabaseActionError('غير مصرح لك بإدارة فريق العمل.', 403, 'FORBIDDEN');
       }
 
-      const b = z
-        .object({
-          name: text,
-          email: z.string().email(),
-          role: z.enum(['doctor', 'receptionist']),
-          specialty: text,
-          fee: z.number().min(0).max(10000),
-          license: z.string().max(100).default(''),
-          clinicId: z.string().optional(),
-        })
-        .parse(payload);
+      const b = teamSchema.parse(payload);
 
       const requestedClinicId = b.clinicId?.trim() || undefined;
       if (requestedClinicId) {
@@ -966,9 +894,7 @@ export async function executeSupabaseAction(
         throw new SupabaseActionError('غير مصرح لك بإضافة فروع.', 403, 'FORBIDDEN');
       }
 
-      const b = z
-        .object({ name: text, city: text, district: text, phone: z.string().min(7).max(25) })
-        .parse(payload);
+      const b = branchSchema.parse(payload);
 
       const { data: sub } = await serverClient
         .from('subscriptions')
@@ -1065,9 +991,7 @@ export async function executeSupabaseAction(
         throw new SupabaseActionError('غير مصرح لك بتعديل الرسوم.', 403, 'FORBIDDEN');
       }
 
-      const b = z
-        .object({ id: text, fee: z.number().min(0), followUpFee: z.number().min(0) })
-        .parse(payload);
+      const b = doctorFeeSchema.parse(payload);
 
       const { data: targetDoc } = await serverClient
         .from('doctors')
@@ -1112,16 +1036,7 @@ export async function executeSupabaseAction(
         throw new SupabaseActionError('غير مصرح لك بتعديل إعدادات المركز.', 403, 'FORBIDDEN');
       }
 
-      const b = z
-        .object({
-          name: text,
-          phone: z.string().min(7).max(25),
-          address: z.string().max(300),
-          cancelHours: z.number().int().min(0).max(72),
-          leadMinutes: z.number().int().min(15).max(1440),
-          autoConfirm: z.boolean(),
-        })
-        .parse(payload);
+      const b = settingsSchema.parse(payload);
 
       const { data: updatedOrgs, error: orgUpdErr } = await serverClient
         .from('organizations')
@@ -1179,13 +1094,7 @@ export async function executeSupabaseAction(
         );
       }
 
-      const b = z
-        .object({
-          appointmentId: text,
-          rating: z.number().int().min(1).max(5),
-          comment: z.string().max(1000),
-        })
-        .parse(payload);
+      const b = reviewSchema.parse(payload);
 
       const { data: appt, error: apptErr } = await serverClient
         .from('appointments')
@@ -1254,7 +1163,7 @@ export async function executeSupabaseAction(
     }
 
     case 'notification': {
-      const b = z.object({ id: text }).parse(payload);
+      const b = notificationSchema.parse(payload);
       const { data: updatedNotifs, error: notifErr } = await serverClient
         .from('notifications')
         .update({ is_read: true })
@@ -1277,9 +1186,7 @@ export async function executeSupabaseAction(
         throw new SupabaseActionError('غير مصرح لك بطلب ترقية الباقة.', 403, 'FORBIDDEN');
       }
 
-      const b = z
-        .object({ tier: z.enum(['solo_starter', 'clinic_pro', 'enterprise']) })
-        .parse(payload);
+      const b = billingRequestSchema.parse(payload);
 
       const { data: requestId, error: requestErr } = await serverClient.rpc(
         'request_billing_upgrade',
@@ -1318,13 +1225,7 @@ export async function executeSupabaseAction(
         throw new SupabaseActionError('غير مصرح لك باعتماد المؤسسات أو الأطباء.', 403, 'FORBIDDEN');
       }
 
-      const b = z
-        .object({
-          id: text,
-          status: z.enum(['approved', 'rejected']),
-          reason: z.string().max(500).default(''),
-        })
-        .parse(payload);
+      const b = verifySchema.parse(payload);
 
       if (b.status === 'rejected' && !b.reason.trim()) {
         throw new SupabaseActionError('سبب الرفض مطلوب عند رفض الطلب.', 422, 'REASON_REQUIRED');
@@ -1405,9 +1306,7 @@ export async function executeSupabaseAction(
         throw new SupabaseActionError('غير مصرح لك بتفعيل الاشتراكات.', 403, 'FORBIDDEN');
       }
 
-      const b = z
-        .object({ id: text, tier: z.enum(['solo_starter', 'clinic_pro', 'enterprise']) })
-        .parse(payload);
+      const b = subscriptionSchema.parse(payload);
 
       // Administrative exception: Platform billing and tier provisioning by super_admin requires service-role.
       const { createSupabaseAdmin } = await import('../supabase/admin');
@@ -1465,7 +1364,7 @@ export async function executeSupabaseAction(
         throw new SupabaseActionError('غير مصرح لك بإضافة بيانات مرجعية.', 403, 'FORBIDDEN');
       }
 
-      const b = z.object({ name: text, type: z.enum(['city', 'specialty']) }).parse(payload);
+      const b = referenceSchema.parse(payload);
 
       // Administrative exception: Global system dictionary management by super_admin requires service-role.
       const { createSupabaseAdmin } = await import('../supabase/admin');

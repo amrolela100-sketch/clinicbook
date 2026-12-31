@@ -1,6 +1,24 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
+import {
+  transitionSchema,
+  paymentSchema,
+  medicalSchema,
+  scheduleSchema,
+  exceptionSchema,
+  teamSchema,
+  branchSchema,
+  doctorFeeSchema,
+  settingsSchema,
+  reviewSchema,
+  notificationSchema,
+  billingRequestSchema,
+  verifySchema,
+  subscriptionSchema,
+  referenceSchema,
+  onboardingSchema,
+} from '@/lib/action-schemas';
 import { randomUUID } from 'node:crypto';
 import { currentUser, createSession, demoEnabled } from '@/lib/auth/session';
 import { canAccess } from '@/lib/auth/guards';
@@ -20,7 +38,6 @@ function revalidateAppPaths() {
   }
 }
 
-const text = z.string().trim().min(2).max(150);
 class ActionError extends Error {
   constructor(
     message: string,
@@ -127,20 +144,7 @@ export async function POST(request: Request) {
         throw new ActionError('يرجى تسجيل الدخول أولاً.', 401);
       }
 
-      const b = z
-        .object({
-          name: text,
-          city: text,
-          district: text,
-          phone: z.string().min(7).max(25),
-          doctorName: text,
-          email: z.string().email(),
-          license: text,
-          tier: z.enum(['solo_starter', 'clinic_pro']),
-          specialty: z.string().trim().min(2).max(60).optional(),
-          address: z.string().trim().min(2).max(200).optional(),
-        })
-        .parse(p);
+      const b = onboardingSchema.parse(p);
 
       const isAuthenticated = !!user;
       const { isSupabaseConfigured } = await import('@/lib/supabase/config');
@@ -404,20 +408,7 @@ export async function POST(request: Request) {
     db.transaction(() => {
       switch (action) {
         case 'transition': {
-          const b = z
-            .object({
-              id: text,
-              status: z.enum([
-                'confirmed',
-                'rejected',
-                'cancelled',
-                'checked_in',
-                'completed',
-                'no_show',
-              ]),
-              reason: z.string().max(500).default(''),
-            })
-            .parse(p);
+          const b = transitionSchema.parse(p);
           const a = appointments().find((a) => a.id === b.id);
           if (!a || !canAccess(u, a, 'appointment')) deny();
           const o = get<Organization>('organization', a!.organizationId)!;
@@ -428,7 +419,7 @@ export async function POST(request: Request) {
           break;
         }
         case 'payment': {
-          const b = z.object({ id: text }).parse(p);
+          const b = paymentSchema.parse(p);
           let a = appointments().find((x) => x.id === b.id);
           if (!a && !demoEnabled()) {
             const now = Date.now();
@@ -466,27 +457,7 @@ export async function POST(request: Request) {
           break;
         }
         case 'medical': {
-          const b = z
-            .object({
-              appointmentId: text,
-              diagnosis: text,
-              complaint: z.string().max(1000),
-              notes: z.string().max(3000),
-              medications: z
-                .array(
-                  z.object({
-                    id: z.string().optional(),
-                    name: text,
-                    dose: text,
-                    frequency: text,
-                    duration: text,
-                  }),
-                )
-                .max(20),
-              followUp: z.string(),
-              visible: z.boolean(),
-            })
-            .parse(p);
+          const b = medicalSchema.parse(p);
           let a = appointments().find((x) => x.id === b.appointmentId);
           if (!a && !demoEnabled()) {
             const now = Date.now();
@@ -520,29 +491,7 @@ export async function POST(request: Request) {
           break;
         }
         case 'schedule': {
-          const b = z
-            .object({
-              doctorId: text,
-              shifts: z
-                .array(
-                  z.object({
-                    day: z.number().int().min(0).max(6),
-                    start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
-                    end: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
-                    duration: z.union([
-                      z.literal(10),
-                      z.literal(15),
-                      z.literal(20),
-                      z.literal(30),
-                      z.literal(45),
-                      z.literal(60),
-                    ]),
-                    active: z.boolean(),
-                  }),
-                )
-                .max(21),
-            })
-            .parse(p);
+          const b = scheduleSchema.parse(p);
           const d = get<Doctor>('doctor', b.doctorId);
           if (
             !d ||
@@ -570,14 +519,7 @@ export async function POST(request: Request) {
           break;
         }
         case 'exception': {
-          const b = z
-            .object({
-              doctorId: text,
-              start: z.string().datetime(),
-              end: z.string().datetime(),
-              reason: text,
-            })
-            .parse(p);
+          const b = exceptionSchema.parse(p);
           const d = get<Doctor>('doctor', b.doctorId);
           if (
             !d ||
@@ -605,17 +547,7 @@ export async function POST(request: Request) {
         }
         case 'team': {
           if (u.role !== 'clinic_owner' || !org) deny();
-          const b = z
-            .object({
-              name: text,
-              email: z.string().email(),
-              role: z.enum(['doctor', 'receptionist']),
-              specialty: text,
-              fee: z.number().min(0).max(10000),
-              license: z.string().max(100).default(''),
-              clinicId: z.string().optional(),
-            })
-            .parse(p);
+          const b = teamSchema.parse(p);
           if (all<User>('user').some((x) => x.email === b.email))
             throw new ActionError('البريد الإلكتروني مستخدم مسبقاً.');
           const limit = org!.tier === 'enterprise' ? 100000 : org!.tier === 'clinic_pro' ? 10 : 1;
@@ -682,9 +614,7 @@ export async function POST(request: Request) {
         }
         case 'branch': {
           if (u.role !== 'clinic_owner' || !org) deny();
-          const b = z
-            .object({ name: text, city: text, district: text, phone: z.string().min(7).max(25) })
-            .parse(p);
+          const b = branchSchema.parse(p);
           const limit = org!.tier === 'enterprise' ? 100000 : org!.tier === 'clinic_pro' ? 3 : 1;
           if (
             all<{ organizationId: string }>('branch').filter(
@@ -699,9 +629,7 @@ export async function POST(request: Request) {
         }
         case 'doctorFee': {
           if (u.role !== 'clinic_owner') deny();
-          const b = z
-            .object({ id: text, fee: z.number().min(0), followUpFee: z.number().min(0) })
-            .parse(p);
+          const b = doctorFeeSchema.parse(p);
           const d = get<Doctor>('doctor', b.id);
           if (!d || d.organizationId !== u.organizationId) deny();
           put('doctor', b.id, { ...d, ...b });
@@ -710,28 +638,13 @@ export async function POST(request: Request) {
         }
         case 'settings': {
           if (u.role !== 'clinic_owner' || !org) deny();
-          const b = z
-            .object({
-              name: text,
-              phone: z.string().min(7).max(25),
-              address: z.string().max(300),
-              cancelHours: z.number().int().min(0).max(72),
-              leadMinutes: z.number().int().min(15).max(1440),
-              autoConfirm: z.boolean(),
-            })
-            .parse(p);
+          const b = settingsSchema.parse(p);
           put('organization', org!.id, { ...org, ...b });
           audit(u, 'organization.updated', org!.id);
           break;
         }
         case 'review': {
-          const b = z
-            .object({
-              appointmentId: text,
-              rating: z.number().int().min(1).max(5),
-              comment: z.string().max(1000),
-            })
-            .parse(p);
+          const b = reviewSchema.parse(p);
           const a = appointments().find((a) => a.id === b.appointmentId);
           if (!a || u.role !== 'patient' || a.patientId !== u.id || a.status !== 'completed')
             deny();
@@ -752,7 +665,7 @@ export async function POST(request: Request) {
           break;
         }
         case 'notification': {
-          const b = z.object({ id: text }).parse(p);
+          const b = notificationSchema.parse(p);
           const n = get<{ organizationId?: string; userId?: string }>('notification', b.id);
           if (
             !n ||
@@ -764,9 +677,7 @@ export async function POST(request: Request) {
         }
         case 'billingRequest': {
           if (u.role !== 'clinic_owner') deny();
-          const b = z
-            .object({ tier: z.enum(['solo_starter', 'clinic_pro', 'enterprise']) })
-            .parse(p);
+          const b = billingRequestSchema.parse(p);
           const existing = all<{ organizationId: string; status: string }>('billingRequest').find(
             (x) => x.organizationId === u.organizationId && x.status === 'pending',
           );
@@ -784,13 +695,7 @@ export async function POST(request: Request) {
         }
         case 'verify': {
           if (u.role !== 'super_admin') deny();
-          const b = z
-            .object({
-              id: text,
-              status: z.enum(['approved', 'rejected']),
-              reason: z.string().max(500).default(''),
-            })
-            .parse(p);
+          const b = verifySchema.parse(p);
           const v = get<{ organizationId?: string; doctorId?: string; license: string }>(
             'verification',
             b.id,
@@ -814,9 +719,7 @@ export async function POST(request: Request) {
         }
         case 'subscription': {
           if (u.role !== 'super_admin') deny();
-          const b = z
-            .object({ id: text, tier: z.enum(['solo_starter', 'clinic_pro', 'enterprise']) })
-            .parse(p);
+          const b = subscriptionSchema.parse(p);
           const o = get<Organization>('organization', b.id);
           if (!o) throw new ActionError('المؤسسة غير موجودة.');
           put('organization', b.id, {
@@ -835,7 +738,7 @@ export async function POST(request: Request) {
         }
         case 'reference': {
           if (u.role !== 'super_admin') deny();
-          const b = z.object({ name: text, type: z.enum(['city', 'specialty']) }).parse(p);
+          const b = referenceSchema.parse(p);
           const id = randomUUID();
           put('reference', id, { id, ...b });
           audit(u, 'reference.created', id);
