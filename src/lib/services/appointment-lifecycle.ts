@@ -6,6 +6,7 @@ export function canTransition(
   now: Date,
   cancelHours = 2,
   reason = '',
+  isEncounterDoctor = false,
 ): ActionResult<true> {
   const fail = (error: string): ActionResult<true> => ({
     success: false,
@@ -14,7 +15,8 @@ export function canTransition(
   });
   const before = now.getTime() < new Date(a.start).getTime();
   const administrativeStaff = ['doctor', 'receptionist', 'clinic_owner'].includes(role);
-  const clinicalStaff = ['doctor', 'receptionist'].includes(role);
+  const canDoEncounterOps = role === 'doctor' || (role === 'clinic_owner' && isEncounterDoctor);
+  const clinicalStaff = ['doctor', 'receptionist'].includes(role) || canDoEncounterOps;
   if (a.status === 'pending') {
     if (next === 'cancelled' && role === 'patient') return { success: true, data: true };
     if (next === 'expired' && role === 'system' && a.expiresAt && new Date(a.expiresAt) <= now)
@@ -45,7 +47,7 @@ export function canTransition(
   if (
     ['confirmed', 'checked_in'].includes(a.status) &&
     next === 'completed' &&
-    role === 'doctor' &&
+    canDoEncounterOps &&
     !before
   )
     return { success: true, data: true };

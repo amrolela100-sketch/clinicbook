@@ -20,6 +20,7 @@ import { Button } from './ui/button';
 import { Avatar, Badge, Field, Submit, Empty, time, dateLabel, today } from './shared';
 import type { Appointment } from '@/lib/types';
 import { formatDoctorName } from '@/lib/format';
+import { formatFeeShort } from '@/lib/domain/locale';
 export function WalkInButton({ className = '' }: { className?: string }) {
   const { data, toast, refresh } = useApp();
   const [open, setOpen] = useState(false),
@@ -276,7 +277,7 @@ export function AppointmentTable({
                       <Avatar
                         name={a.patientName}
                         color={
-                          ['#e9e7f1', '#e0ebe5', '#f3e8de', '#e2eaf0'][a.patientName.length % 4]
+                          ['#e6efe9', '#e0ebe5', '#f3e8de', '#e2eaf0'][a.patientName.length % 4]
                         }
                       />
                       <div>
@@ -290,7 +291,7 @@ export function AppointmentTable({
                   {!compact && (
                     <td>
                       <div className="doctor-cell">
-                        <strong>د. {d?.name ?? 'الطبيب'}</strong>
+                        <strong>{formatDoctorName(d?.name)}</strong>
                         <small>{d?.specialty}</small>
                       </div>
                     </td>
@@ -315,7 +316,9 @@ export function AppointmentTable({
                   </td>
                   {!compact && (
                     <td>
-                      <strong className="table-fee">${a.fee}</strong>
+                      <strong className="table-fee" dir="ltr">
+                        {formatFeeShort(a.fee)}
+                      </strong>
                       <small className={a.payment === 'paid_cash' ? 'green' : ''}>
                         {a.payment === 'paid_cash' ? 'مدفوع' : 'غير مدفوع'}
                       </small>

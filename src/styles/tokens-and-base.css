@@ -526,7 +526,7 @@ small.field-error {
   white-space: nowrap;
   border-radius: 5px;
   padding: 4px 8px;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.5;
   background: #f0f3ec;
   color: #697160;
@@ -586,7 +586,7 @@ small.field-error {
   width: 31px;
   height: 31px;
   border-radius: 50%;
-  font-size: 10px;
+  font-size: 12px;
 }
 .avatar-lg {
   width: 82px;

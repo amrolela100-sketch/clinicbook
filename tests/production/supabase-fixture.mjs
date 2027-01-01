@@ -97,7 +97,7 @@ const server = createServer(async (request, response) => {
       JSON.stringify(
         failed
           ? { code: databaseMode === 'missing' ? 'PGRST202' : 'PGRST001', message: 'private-dsn' }
-          : { ok: databaseMode !== 'malformed', schema: '20261111000012' },
+          : { ok: databaseMode !== 'malformed', schema: '20270101000002' },
       ),
     );
     return;

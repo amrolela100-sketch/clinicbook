@@ -137,7 +137,8 @@ describe('Audit #22: precautionary emergency rules through the exported agent se
     });
     if (result.success) {
       expect(result.data.reply).toContain('طوارئ');
-      expect(result.data.reply).toContain('997');
+      expect(result.data.reply).toContain('110');
+      expect(result.data.reply).not.toContain('997');
       expect(result.data.reply).toContain('ليس تشخيصًا طبيًا');
       expect(result.data.doctors).toBeUndefined();
       expect(result.data.bookingDetails).toBeUndefined();

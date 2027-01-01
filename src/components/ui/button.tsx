@@ -1,9 +1,8 @@
 import * as React from 'react';
 import { Slot } from '@radix-ui/react-slot';
 import { cva, type VariantProps } from 'class-variance-authority';
-import { clsx } from 'clsx';
-import { twMerge } from 'tailwind-merge';
-export const cn = (...inputs: Parameters<typeof clsx>) => twMerge(clsx(inputs));
+import { cn } from '@/lib/utils';
+export { cn };
 const variants = cva('btn', {
   variants: {
     variant: {

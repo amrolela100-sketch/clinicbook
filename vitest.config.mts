@@ -12,9 +12,20 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html', 'lcov', 'json-summary', 'json'],
-      include: ['src/lib/**/*.{ts,tsx}', 'src/app/api/**/*.ts', 'agent/**/*.ts'],
+      include: [
+        'src/lib/**/*.{ts,tsx}',
+        'src/app/api/**/*.ts',
+        'src/middleware.ts',
+        'src/app/auth/callback/route.ts',
+      ],
       // These files contain only erased type declarations, not executable code.
-      exclude: ['src/lib/types.ts', 'src/lib/supabase/database.types.ts', 'agent/types.ts'],
+      exclude: [
+        'src/lib/types.ts',
+        'src/lib/supabase/database.types.ts',
+        'src/lib/agent/types.ts',
+        'src/lib/services/agent/types.ts',
+        'src/lib/services/actions/types.ts',
+      ],
       thresholds: { lines: 70, functions: 70, statements: 70, branches: 60 },
     },
     env: {

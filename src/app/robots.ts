@@ -18,8 +18,15 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: '*',
-        allow: ['/', '/search', '/doctors/', '/register-clinic'],
-        disallow: ['/workspace/', '/admin', '/my-appointments', '/api/', '/auth/'],
+        allow: ['/', '/search', '/doctors/'],
+        disallow: [
+          '/workspace/',
+          '/admin',
+          '/my-appointments',
+          '/register-clinic',
+          '/api/',
+          '/auth/',
+        ],
       },
     ],
     sitemap: `${baseUrl}/sitemap.xml`,

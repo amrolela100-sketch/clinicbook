@@ -80,12 +80,15 @@ export function WorkspaceShell({ route, children }: { route: string; children: R
     ));
   return (
     <div className="workspace-shell">
-      <button
-        className={`sidebar-backdrop ${menu ? 'visible' : ''}`}
-        aria-label="إغلاق القائمة"
-        onClick={() => setMenu(false)}
-      />
-      <aside className={`sidebar ${menu ? 'sidebar-open' : ''}`}>
+      {menu && (
+        <button
+          type="button"
+          className="sidebar-backdrop visible"
+          aria-label="إغلاق القائمة"
+          onClick={() => setMenu(false)}
+        />
+      )}
+      <aside id="workspace-sidebar" className={`sidebar ${menu ? 'sidebar-open' : ''}`}>
         <div className="sidebar-logo">
           <Logo />
           <button
@@ -149,8 +152,11 @@ export function WorkspaceShell({ route, children }: { route: string; children: R
         <header className="workspace-topbar">
           <div className="workspace-breadcrumb">
             <button
+              type="button"
               className="mobile-menu icon-button"
               aria-label="فتح القائمة"
+              aria-expanded={menu}
+              aria-controls="workspace-sidebar"
               onClick={() => setMenu(true)}
             >
               <Menu />
@@ -163,13 +169,14 @@ export function WorkspaceShell({ route, children }: { route: string; children: R
             <strong>{title}</strong>
           </div>
           <div className="topbar-actions">
-            <button className="topbar-search" onClick={() => setSearch(true)}>
+            <button type="button" className="topbar-search" onClick={() => setSearch(true)}>
               <Search size={17} />
               <span>ابحث عن أي شيء…</span>
               <kbd>⌘ K</kbd>
             </button>
             <span className="topbar-divider" />
             <button
+              type="button"
               className="notification-trigger icon-button"
               aria-label="الإشعارات"
               onClick={() => setNotifications(true)}
@@ -178,6 +185,7 @@ export function WorkspaceShell({ route, children }: { route: string; children: R
               {data?.notifications.some((n) => !n.read) && <i />}
             </button>
             <button
+              type="button"
               className="icon-button topbar-avatar"
               onClick={() => setSwitcher(true)}
               aria-label="إدارة الحساب"
@@ -188,10 +196,10 @@ export function WorkspaceShell({ route, children }: { route: string; children: R
         </header>
         <main className="workspace-content">{children}</main>
         <footer className="workspace-footer">
-          <span>صُنعت التفاصيل لتعتني بما هو أهم.</span>
+          <span>منصة إدارة العيادات والمواعيد</span>
           <span className="demo-dot">
             <i />
-            النظام متصل · مزامنة وتحديث فوري
+            متصل
           </span>
           <span dir="ltr">ClinicBook © {new Date().getFullYear()}</span>
         </footer>
@@ -200,11 +208,12 @@ export function WorkspaceShell({ route, children }: { route: string; children: R
         open={notifications}
         onClose={() => setNotifications(false)}
         title="إشعاراتك"
-        description="كل جديد في المركز، في مكان واحد."
+        description="آخر التحديثات داخل المركز."
       >
         {data?.notifications.length ? (
           data.notifications.map((n) => (
             <button
+              type="button"
               className={`notification-row ${!n.read ? 'unread' : ''}`}
               key={n.id}
               onClick={() => act('notification', { id: n.id }, 'تم وضع علامة مقروء')}
@@ -221,7 +230,7 @@ export function WorkspaceShell({ route, children }: { route: string; children: R
             </button>
           ))
         ) : (
-          <Empty title="كل شيء هادئ هنا" text="ستظهر إشعاراتك الجديدة في هذه المساحة." />
+          <Empty title="لا توجد إشعارات" text="ستظهر الإشعارات الجديدة هنا." />
         )}
       </Modal>
       <Modal
@@ -242,7 +251,10 @@ export function WorkspaceShell({ route, children }: { route: string; children: R
             <Avatar name={user?.name ?? ''} size="lg" />
             <div>
               <h3 style={{ margin: 0, fontSize: '1.15rem' }}>{user?.name}</h3>
-              <p style={{ margin: '0.2rem 0', color: 'var(--muted)', fontSize: '0.9rem' }}>
+              <p
+                dir="ltr"
+                style={{ margin: '0.2rem 0', color: 'var(--muted)', fontSize: '0.9rem' }}
+              >
                 {user?.email}
               </p>
               <Badge status="active">{roleLabels[user?.role ?? 'patient'] ?? user?.role}</Badge>
@@ -302,10 +314,7 @@ export function WorkspaceShell({ route, children }: { route: string; children: R
             <b>03</b>
             <span>
               <strong>حفظ آمن للبيانات</strong>
-              <p>
-                تُحفظ وتُوثّق جميع العمليات والسجلات الطبية بأعلى درجات الأمان والخصوصية
-                والاعتمادية.
-              </p>
+              <p>تُحفظ العمليات والسجلات الطبية ضمن صلاحيات معزولة لكل مركز.</p>
             </span>
           </div>
         </div>
@@ -352,7 +361,10 @@ export function WorkspaceShell({ route, children }: { route: string; children: R
                 <Link
                   key={a.id}
                   href={
-                    user?.role === 'doctor' ? `/workspace/patients/${a.id}` : '/workspace/patients'
+                    user?.role === 'doctor' ||
+                    (user?.role === 'clinic_owner' && a.doctorId === user.id)
+                      ? `/workspace/patients/${a.id}`
+                      : '/workspace/patients'
                   }
                   onClick={() => setSearch(false)}
                 >

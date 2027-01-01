@@ -112,7 +112,7 @@
     font-size: 24px;
   }
   .workspace-content .date-chip {
-    font-size: 10px;
+    font-size: 12px;
     padding: 9px;
   }
   .stats-grid {
@@ -122,7 +122,7 @@
     padding: 17px 15px;
   }
   .stat-top {
-    font-size: 10px;
+    font-size: 12px;
   }
   .stat-bottom {
     font-size: 11px;
@@ -146,7 +146,7 @@
     padding-inline: 20px;
   }
   .activity-card .segmented button {
-    font-size: 9px;
+    font-size: 11px;
     padding-inline: 7px;
   }
   .welcome-banner {
@@ -157,10 +157,10 @@
     font-size: 16px;
   }
   .welcome-banner p {
-    font-size: 10px;
+    font-size: 12px;
   }
   .welcome-banner > a {
-    font-size: 9px;
+    font-size: 11px;
   }
   .welcome-banner-icon {
     width: 49px;
@@ -171,7 +171,7 @@
     padding-inline: 10px;
   }
   .daily-card .patient-cell strong {
-    font-size: 10px;
+    font-size: 12px;
   }
   .daily-card .visit-type {
     font-size: 11px;
@@ -184,7 +184,7 @@
     gap: 9px;
   }
   .team-doctor-row strong {
-    font-size: 10px;
+    font-size: 12px;
   }
   .team-card-bottom {
     padding-inline: 18px;
@@ -198,7 +198,7 @@
     gap: 10px 14px;
   }
   .donut-legend > span {
-    font-size: 9px;
+    font-size: 11px;
   }
   .schedule-layout,
   .medical-layout {
@@ -286,7 +286,7 @@
     gap: 14px;
   }
   .public-nav-actions .btn {
-    font-size: 10px;
+    font-size: 12px;
     padding-inline: 11px;
   }
   .hero {
@@ -315,13 +315,13 @@
     gap: 6px;
   }
   .hero-search select {
-    font-size: 10px;
+    font-size: 12px;
   }
   .hero-search label small {
     font-size: 11px;
   }
   .hero-search .btn {
-    font-size: 10px;
+    font-size: 12px;
     gap: 7px;
   }
   .floating-rating {
@@ -343,7 +343,7 @@
     font-size: 11px;
   }
   .floating-booking p {
-    font-size: 9px;
+    font-size: 11px;
   }
   .booking-check {
     width: 34px;
@@ -384,7 +384,7 @@
     font-size: 15px;
   }
   .doctor-specialty {
-    font-size: 9px;
+    font-size: 11px;
   }
   .doctor-location {
     font-size: 11px;
@@ -441,7 +441,7 @@
     gap: 8px;
   }
   .clinic-switcher strong {
-    font-size: 10px;
+    font-size: 12px;
   }
   .clinic-switcher small {
     font-size: 11px;
@@ -455,7 +455,7 @@
     gap: 10px;
   }
   .sidebar-section-label {
-    font-size: 9px;
+    font-size: 11px;
   }
   .workspace-body {
     margin-inline-start: 200px;
@@ -478,10 +478,10 @@
   }
   .topbar-search {
     min-width: 170px;
-    font-size: 9px;
+    font-size: 11px;
   }
   .workspace-breadcrumb {
-    font-size: 10px;
+    font-size: 12px;
     gap: 8px;
   }
   .topbar-divider {
@@ -500,7 +500,7 @@
     padding: 15px 12px;
   }
   .stat-top {
-    font-size: 10px;
+    font-size: 12px;
   }
   .stat-icon {
     width: 27px;
@@ -543,13 +543,13 @@
     gap: 7px;
   }
   .chart-summary > div:first-child > span {
-    font-size: 9px;
+    font-size: 11px;
   }
   .chart-key {
     font-size: 11px;
   }
   .distribution-card .card-heading p {
-    font-size: 9px;
+    font-size: 11px;
   }
   .donut-container {
     margin-top: 13px;
@@ -561,23 +561,23 @@
     font-size: 12px;
   }
   .daily-card .badge {
-    font-size: 10px;
+    font-size: 12px;
   }
   .daily-card .visit-type {
-    font-size: 10px;
+    font-size: 12px;
   }
   .daily-card table td {
     padding-block: 14px;
   }
   .upgrade-card strong {
-    font-size: 10px;
+    font-size: 12px;
   }
   .upgrade-card p {
-    font-size: 9px;
+    font-size: 11px;
   }
   .workspace-footer {
     padding-inline: 20px;
-    font-size: 9px;
+    font-size: 11px;
   }
   .workspace-footer > span:first-child {
     display: none;
@@ -647,10 +647,10 @@
     font-size: 21px;
   }
   .pricing-card .plan-ar {
-    font-size: 9px;
+    font-size: 11px;
   }
   .pricing-card li {
-    font-size: 10px;
+    font-size: 12px;
   }
   .pricing-card .btn {
     font-size: 11px;
@@ -683,7 +683,7 @@
     gap: 13px;
   }
   .profile-meta > span {
-    font-size: 9px;
+    font-size: 11px;
   }
   .booking-panel {
     padding: 21px;
@@ -693,7 +693,7 @@
   }
   .date-control input {
     width: 139px;
-    font-size: 10px;
+    font-size: 12px;
   }
   .slot-grid {
     gap: 6px;
@@ -706,11 +706,11 @@
     height: 55px;
   }
   .patient-appt-doctor p {
-    font-size: 10px;
+    font-size: 12px;
   }
   .patient-appt-info {
     gap: 12px;
-    font-size: 10px;
+    font-size: 12px;
   }
   .patient-appt-info > span:last-child {
     display: none;
@@ -872,7 +872,7 @@
     font-size: 12px;
   }
   .floating-booking p {
-    font-size: 10px;
+    font-size: 12px;
   }
   .booking-check {
     width: 38px;
@@ -900,10 +900,10 @@
     font-size: 24px;
   }
   .section-heading .eyebrow {
-    font-size: 10px;
+    font-size: 12px;
   }
   .section-heading > .text-link {
-    font-size: 10px;
+    font-size: 12px;
     gap: 6px;
     align-self: flex-end;
     padding-bottom: 4px;
@@ -936,7 +936,7 @@
     font-size: 17px;
   }
   .doctor-specialty {
-    font-size: 10px;
+    font-size: 12px;
   }
   .doctor-card-bottom {
     margin-top: 14px;
@@ -947,7 +947,7 @@
     font-size: 11px;
   }
   .doctor-location {
-    font-size: 9px;
+    font-size: 11px;
   }
   .how-section {
     grid-template-columns: 1fr 1fr;
@@ -976,7 +976,7 @@
     font-size: 29px;
   }
   .clinic-cta > div > span {
-    font-size: 10px;
+    font-size: 12px;
   }
   .clinic-cta p {
     font-size: 11px;
@@ -1037,14 +1037,14 @@
     flex-wrap: wrap;
   }
   .footer-bottom {
-    font-size: 9px;
+    font-size: 11px;
     flex-wrap: wrap;
     gap: 13px;
   }
   .footer-bottom > span:nth-child(2) {
     order: 3;
     flex-basis: 100%;
-    font-size: 9px;
+    font-size: 11px;
   }
   .search-layout {
     grid-template-columns: 1fr;
@@ -1105,7 +1105,7 @@
     font-size: 11px;
   }
   .results-label > span {
-    font-size: 10px;
+    font-size: 12px;
   }
   .doctor-profile-grid {
     grid-template-columns: 1fr;
@@ -1124,7 +1124,7 @@
     gap: 18px;
   }
   .profile-meta > span {
-    font-size: 10px;
+    font-size: 12px;
   }
   .booking-panel-head h2 {
     font-size: 23px;
@@ -1211,7 +1211,7 @@
     font-size: 12px;
   }
   .clinic-switcher small {
-    font-size: 10px;
+    font-size: 12px;
   }
   .clinic-symbol {
     width: 37px;
@@ -1246,7 +1246,7 @@
     padding-inline: 18px;
   }
   .workspace-breadcrumb {
-    font-size: 10px;
+    font-size: 12px;
     gap: 9px;
   }
   .workspace-breadcrumb .mobile-menu {
@@ -1299,7 +1299,7 @@
     line-height: 1.7;
   }
   .welcome-banner p {
-    font-size: 10px;
+    font-size: 12px;
     line-height: 1.9;
   }
   .welcome-banner-icon {
@@ -1331,7 +1331,7 @@
     display: flex;
   }
   .stat-bottom {
-    font-size: 9px;
+    font-size: 11px;
   }
   .dashboard-chart-row {
     grid-template-columns: minmax(0, 1.8fr) minmax(175px, 1fr);
@@ -1341,7 +1341,7 @@
     padding: 19px 17px 5px;
   }
   .activity-card .card-heading p {
-    font-size: 9px;
+    font-size: 11px;
   }
   .activity-chart {
     height: 183px;
@@ -1384,11 +1384,11 @@
     padding-block: 15px;
   }
   .table-footer {
-    font-size: 10px;
+    font-size: 12px;
   }
   .workspace-footer {
     padding: 16px 20px;
-    font-size: 9px;
+    font-size: 11px;
   }
   .appointment-page-stats {
     grid-template-columns: repeat(2, 1fr);
@@ -1435,7 +1435,7 @@
     display: flex;
   }
   .usage-card .badge {
-    font-size: 10px;
+    font-size: 12px;
   }
   .team-table-top {
     padding-inline-end: 18px;
@@ -1493,10 +1493,10 @@
     font-size: 11px;
   }
   .integration-row p {
-    font-size: 10px;
+    font-size: 12px;
   }
   .integration-row .badge {
-    font-size: 9px;
+    font-size: 11px;
   }
   .admin-header {
     height: 81px;
@@ -1645,7 +1645,7 @@
     font-size: 11px;
   }
   .floating-booking p {
-    font-size: 9px;
+    font-size: 11px;
   }
   .booking-check {
     width: 34px;
@@ -1661,11 +1661,11 @@
     letter-spacing: -0.7px;
   }
   .section-heading > .text-link {
-    font-size: 9px;
+    font-size: 11px;
     gap: 4px;
   }
   .section-heading .eyebrow {
-    font-size: 9px;
+    font-size: 11px;
   }
   .specialties-grid {
     gap: 10px;
@@ -1693,7 +1693,7 @@
     font-size: 16px;
   }
   .doctor-specialty {
-    font-size: 9px;
+    font-size: 11px;
   }
   .doctor-location {
     font-size: 11px;
@@ -1705,7 +1705,7 @@
     inset-inline-start: 8px;
   }
   .doctor-card-top .rating {
-    font-size: 9px;
+    font-size: 11px;
   }
   .doctor-card-bottom {
     flex-wrap: wrap;
@@ -1716,7 +1716,7 @@
     height: 28px;
   }
   .book-link {
-    font-size: 10px;
+    font-size: 12px;
   }
   .how-intro h2 {
     font-size: 26px;
@@ -1739,10 +1739,10 @@
     font-size: 28px;
   }
   .clinic-cta > div > span {
-    font-size: 9px;
+    font-size: 11px;
   }
   .clinic-cta p {
-    font-size: 10px;
+    font-size: 12px;
     max-width: 175px;
   }
   .cta-illustration {
@@ -1759,7 +1759,7 @@
     inset-inline-end: -10px;
   }
   .clinic-cta .btn {
-    font-size: 10px;
+    font-size: 12px;
     padding: 10px 13px;
   }
   .public-footer {
@@ -1785,13 +1785,13 @@
     font-size: 11px;
   }
   .results-label > span {
-    font-size: 9px;
+    font-size: 11px;
   }
   .profile-main {
     padding-inline: 22px;
   }
   .profile-main > .badge {
-    font-size: 9px;
+    font-size: 11px;
     inset-inline-end: 20px;
   }
   .profile-main > .avatar {
@@ -1803,10 +1803,10 @@
     gap: 12px;
   }
   .profile-meta > span {
-    font-size: 10px;
+    font-size: 12px;
   }
   .profile-cover-label {
-    font-size: 9px;
+    font-size: 11px;
   }
   .booking-panel {
     padding: 22px;
@@ -1832,7 +1832,7 @@
     font-size: 19px;
   }
   .patient-appt-doctor p {
-    font-size: 10px;
+    font-size: 12px;
   }
   .patient-appt-info {
     font-size: 11px;
@@ -1842,7 +1842,7 @@
     display: none;
   }
   .pending-countdown {
-    font-size: 9px;
+    font-size: 11px;
     gap: 5px;
   }
   .patient-appt-actions .btn {
@@ -1861,7 +1861,7 @@
     margin-bottom: 21px;
   }
   .workspace-content .page-heading p {
-    font-size: 10px;
+    font-size: 12px;
     max-width: 220px;
   }
   .workspace-content .heading-actions {
@@ -1881,7 +1881,7 @@
     height: 65px;
   }
   .workspace-breadcrumb {
-    font-size: 10px;
+    font-size: 12px;
     gap: 6px;
   }
   .workspace-breadcrumb .mobile-menu {
@@ -1916,7 +1916,7 @@
     font-size: 14px;
   }
   .welcome-banner p {
-    font-size: 9px;
+    font-size: 11px;
   }
   .welcome-eyebrow {
     font-size: 11px;
@@ -1959,11 +1959,11 @@
     font-size: 16px;
   }
   .activity-card .card-heading p {
-    font-size: 9px;
+    font-size: 11px;
     max-width: 185px;
   }
   .activity-card .segmented button {
-    font-size: 9px;
+    font-size: 11px;
     padding-inline: 7px;
   }
   .chart-summary {
@@ -1974,7 +1974,7 @@
   }
   .chart-key {
     display: flex;
-    font-size: 9px;
+    font-size: 11px;
   }
   .activity-chart {
     height: 185px;
@@ -1996,7 +1996,7 @@
     font-size: 15px;
   }
   .distribution-card .card-heading p {
-    font-size: 10px;
+    font-size: 12px;
   }
   .donut-container {
     grid-column: 2;
@@ -2012,7 +2012,7 @@
     gap: 10px 12px;
   }
   .donut-legend > span {
-    font-size: 9px;
+    font-size: 11px;
     gap: 4px;
   }
   .daily-card .card-heading {
@@ -2028,7 +2028,7 @@
   }
   .table-footer {
     padding: 14px 18px;
-    font-size: 9px;
+    font-size: 11px;
   }
   .workspace-footer {
     padding: 15px 16px;
@@ -2107,7 +2107,7 @@
     padding: 18px;
   }
   .form-footer > .muted {
-    font-size: 10px;
+    font-size: 12px;
   }
   .form-footer .btn {
     font-size: 12px;
@@ -2152,7 +2152,7 @@
     width: 100%;
   }
   .current-plan-details > div > span {
-    font-size: 9px;
+    font-size: 11px;
   }
   .current-plan-details strong {
     font-size: 11px;
@@ -2174,7 +2174,7 @@
   }
   .settings-nav a {
     flex: 1 1 40%;
-    font-size: 10px;
+    font-size: 12px;
   }
   .settings-nav a:last-child {
     flex-basis: 100%;
@@ -2195,7 +2195,7 @@
   }
   .integration-row .badge {
     margin-inline-start: 48px;
-    font-size: 9px;
+    font-size: 11px;
   }
   .dialog-content {
     padding: 22px;
@@ -2256,7 +2256,7 @@
     gap: 10px;
   }
   .onboarding-plans p {
-    font-size: 9px;
+    font-size: 11px;
   }
   .onboarding-plans h3 {
     font-size: 20px;
@@ -2275,7 +2275,7 @@
     padding-inline: 18px;
   }
   .admin-tabs button {
-    font-size: 10px;
+    font-size: 12px;
   }
   .admin-content .card-heading {
     flex-wrap: wrap;
@@ -2296,6 +2296,10 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+@page {
+  size: A4;
+  margin: 14mm;
 }
 @media print {
   body * {
@@ -2326,20 +2330,19 @@
   #prescription {
     position: absolute;
     top: 0;
-    right: 0;
+    inset-inline: 0;
     width: 100%;
     border: 0;
-    padding: 30px;
+    padding: 16px 0;
   }
 }
 
 /* Contrast-corrected inverse surfaces and decorative text. */
-.public-announcement > span:last-child,
 .clinic-cta > div > span,
 .clinic-cta p,
 .auth-art-overlay > span,
 .auth-art-overlay p {
-  color: #c7d9b6;
+  color: #d5e2c9;
 }
 .avatar {
   color: #486335;

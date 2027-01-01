@@ -14,8 +14,7 @@ export interface RetentionJobResult {
 }
 
 /**
- * مهمة الجدولة الدائمة (Durable Schedule) لمراقبة وتأكيد المواعيد
- * تعمل في الخلفية عبر Eve Workflow لرصد مواعيد الـ 24 ساعة القادمة
+ * Demo-mode durable schedule scanner for upcoming appointments within horizonHours.
  */
 export async function checkUpcomingAppointmentsRetention(
   horizonHours = 24,
@@ -52,12 +51,3 @@ export async function checkUpcomingAppointmentsRetention(
     candidatesForConfirmation: candidates,
   };
 }
-
-const schedule = {
-  cron: '0 * * * *', // تشغيل رأس كل ساعة لفحص المواعيد
-  handler: async () => {
-    return await checkUpcomingAppointmentsRetention(24);
-  },
-};
-
-export default schedule;

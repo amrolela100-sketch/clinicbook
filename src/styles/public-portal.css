@@ -1,22 +1,21 @@
 .public-shell {
   background: #fbfcf7;
 }
-.public-announcement {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  background: #294e39;
-  color: #e7efdc;
-  font-size: 10px;
-  padding: 8px 15px;
+.skip-link {
+  position: absolute;
+  inset-inline-start: 16px;
+  top: -100px;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: #226650;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
 }
-.public-announcement > span:last-child {
-  font-size: 9px;
-  color: #66725c;
-}
-.announcement-divider {
-  opacity: 0.4;
+.skip-link:focus {
+  top: 12px;
 }
 .public-header {
   height: 98px;
@@ -49,6 +48,21 @@
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.nav-logout-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 8px;
+  border: 1px solid #d5e0ca;
+  background: transparent;
+  color: #486335;
+  cursor: pointer;
+}
+.nav-logout-btn:hover {
+  background: #eff5e7;
 }
 .public-container {
   max-width: 1220px;
@@ -98,15 +112,6 @@
 .hero h1 > span {
   color: #607557;
 }
-.headline-flower {
-  position: absolute;
-  width: 51px;
-  height: 51px;
-  inset-inline-end: 75px;
-  top: 105px;
-  color: #866b48;
-  transform: rotate(9deg);
-}
 .hero-description {
   font-size: 15px;
   line-height: 2;
@@ -122,7 +127,7 @@
   box-shadow: 0 7px 28px #32532c0d;
   border-radius: 11px;
   padding: 10px;
-  width: calc(100% + 58px);
+  width: 100%;
   position: relative;
   z-index: 3;
 }
@@ -139,7 +144,7 @@
 }
 .hero-search label small {
   display: block;
-  font-size: 9px;
+  font-size: 11px;
   color: #697160;
   margin-bottom: 4px;
 }
@@ -166,7 +171,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 9px;
+  font-size: 11px;
   color: #69715e;
   margin-top: 18px;
 }
@@ -212,7 +217,7 @@
   color: white;
   border-radius: 20px;
   padding: 8px 15px;
-  font-size: 9px;
+  font-size: 11px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -263,7 +268,7 @@
   font-size: 13px;
 }
 .floating-booking p {
-  font-size: 10px;
+  font-size: 12px;
   margin-top: 3px;
   color: #69715f;
 }
@@ -388,8 +393,8 @@
   color: #7f6d45;
 }
 .specialty-3 {
-  background: #f1eef8;
-  color: #726b84;
+  background: #eaf0ed;
+  color: #4d5f57;
 }
 .specialty-4 {
   background: #eaf3ef;
@@ -473,14 +478,14 @@
   gap: 6px;
 }
 .doctor-specialty {
-  font-size: 10px;
+  font-size: 12px;
   color: #667259;
 }
 .rating {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 10px;
+  font-size: 12px;
   color: #806d41;
 }
 .rating b {
@@ -500,7 +505,7 @@
   display: flex;
   gap: 4px;
   align-items: center;
-  font-size: 9px;
+  font-size: 11px;
   color: #67725b;
   margin-top: 8px;
 }
@@ -527,7 +532,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
   color: #5b7845;
 }
@@ -591,7 +596,7 @@
 }
 .clinic-cta > div > span {
   font-size: 11px;
-  color: #68725d;
+  color: #d5e2c9;
 }
 .clinic-cta h2 {
   font-size: 38px;
@@ -602,7 +607,7 @@
 }
 .clinic-cta p {
   font-size: 12px;
-  color: #657357;
+  color: #d5e2c9;
   margin: 16px 0 22px;
 }
 .clinic-cta .btn {
@@ -655,7 +660,7 @@
   margin-top: 10px;
 }
 .mini-window p {
-  font-size: 9px;
+  font-size: 11px;
   margin: 7px 0 15px;
   color: #677258;
 }
@@ -720,7 +725,7 @@
   gap: 15px;
   border-top: 1px solid #e0e9d2;
   padding: 22px 0;
-  font-size: 10px;
+  font-size: 12px;
   color: #657357;
 }
 .footer-bottom > span:last-child {
@@ -787,7 +792,7 @@
   gap: 7px;
 }
 .filter-title button {
-  font-size: 10px;
+  font-size: 12px;
   background: none;
   border: 0;
   color: #67725b;
@@ -795,6 +800,18 @@
 .search-filters h4 {
   font-size: 12px;
   margin: 24px 0 14px;
+}
+.specialty-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.specialty-fieldset legend {
+  font-size: 12px;
+  font-weight: 600;
+  color: #3f5732;
+  margin: 24px 0 14px;
+  padding: 0;
 }
 .specialty-filters {
   display: flex;
@@ -805,7 +822,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 11px;
+  font-size: 12px;
   color: #627550;
   cursor: pointer;
 }
@@ -838,7 +855,7 @@
   margin-bottom: 16px;
 }
 .results-label > span {
-  font-size: 10px;
+  font-size: 12px;
   color: #68715d;
 }
 .search-doctors {
@@ -882,7 +899,7 @@
   position: absolute;
   bottom: 24px;
   inset-inline-end: 25px;
-  font-size: 10px;
+  font-size: 12px;
   color: #60754e;
 }
 .profile-main {
@@ -924,14 +941,14 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 10px;
+  font-size: 12px;
   color: #657358;
 }
 .profile-meta > span:first-child {
   color: #806d40;
 }
 .profile-meta small {
-  font-size: 9px;
+  font-size: 11px;
   color: #657359;
 }
 .profile-about {
@@ -961,7 +978,7 @@
 }
 .clinic-address small {
   display: block;
-  font-size: 10px;
+  font-size: 12px;
   margin-top: 8px;
   color: #66725a;
 }
@@ -1070,7 +1087,7 @@
   padding: 8px 4px;
 }
 .days-carousel button > span {
-  font-size: 9px;
+  font-size: 11px;
   color: #67725b;
 }
 .days-carousel b {
@@ -1096,7 +1113,7 @@
 }
 .slots-title small {
   margin-inline-start: auto;
-  font-size: 9px;
+  font-size: 11px;
 }
 .slot-grid {
   display: grid;
@@ -1136,7 +1153,7 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  font-size: 10px;
+  font-size: 12px;
   margin-top: 13px;
   color: #657355;
 }
@@ -1219,7 +1236,7 @@
 .patient-tabs button > span {
   background: #eef4e4;
   border-radius: 4px;
-  font-size: 10px;
+  font-size: 12px;
   padding: 1px 6px;
 }
 .patient-appointments-list {
@@ -1260,7 +1277,7 @@
 .patient-appt-fee small {
   font-family: Plex;
   display: block;
-  font-size: 10px;
+  font-size: 12px;
   color: #667357;
   margin-top: 5px;
 }
@@ -1279,7 +1296,7 @@
 }
 .patient-appt-info > span:last-child {
   margin-inline-start: auto;
-  font-size: 10px;
+  font-size: 12px;
 }
 .patient-appt-actions {
   display: flex;
@@ -1295,7 +1312,7 @@
 }
 .patient-appt-ref {
   margin-inline-start: auto;
-  font-size: 9px;
+  font-size: 11px;
   color: #68715d;
 }
 .pending-countdown {
@@ -1305,7 +1322,7 @@
   background: #fcf4e3;
   border-radius: 7px;
   padding: 9px 12px;
-  font-size: 10px;
+  font-size: 12px;
   color: #816c44;
   margin-bottom: 18px;
 }

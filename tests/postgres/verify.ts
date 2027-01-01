@@ -920,7 +920,8 @@ async function main() {
       matchedPhone,
       null,
     ]);
-    assert.equal(matchedRows[0].walk_in_patient_name, null);
+    // Phone matching stores a neutral placeholder so profile names are never silently revealed.
+    assert.equal(matchedRows[0].walk_in_patient_name, 'مريض');
     const matchedApptRow = (
       await pool.query('SELECT patient_id FROM appointments WHERE id=$1', [matchedRows[0].id])
     ).rows[0] as { patient_id: string | null };
@@ -1174,9 +1175,12 @@ async function main() {
     await asUser(ownerA, "UPDATE clinics SET phone='private-phone-sentinel' WHERE id=$1", [
       clinicA,
     ]);
-    await asUser(recA, "UPDATE appointments SET payment_status='paid_cash' WHERE id=$1", [
-      winner.id,
-    ]);
+    await assert.rejects(
+      asUser(recA, "UPDATE appointments SET payment_status='paid_cash' WHERE id=$1", [winner.id]),
+      (e: unknown) => (e as { code: string }).code === '42501',
+      'Direct UPDATE(payment_status) must be revoked in favor of mark_appointment_paid_cash RPC',
+    );
+    await asUser(recA, 'SELECT public.mark_appointment_paid_cash($1)', [winner.id]);
     await asUser(docA, encounterRpc, [
       past,
       'synthetic',
@@ -1679,6 +1683,218 @@ async function main() {
       patientId: patientA,
       ownerId: ownerA,
     });
+
+    // 20270101000001 Audit Security & Parity Hardening Checks
+    // 1) Authenticated non-author SELECT on public.reviews must return 0 rows
+    const nonAuthorReviews = await asUser<{ id: string }>(
+      patientB,
+      'SELECT id FROM public.reviews WHERE doctor_id=$1',
+      [docA],
+    );
+    assert.equal(
+      nonAuthorReviews.length,
+      0,
+      'Non-author authenticated users cannot read raw reviews',
+    );
+    const docRawReviews = await asUser<{ id: string }>(
+      docA,
+      'SELECT id FROM public.reviews WHERE doctor_id=$1',
+      [docA],
+    );
+    assert.equal(docRawReviews.length, 0, 'Doctors must read reviews through public_reviews RPC');
+
+    // 2) Direct INSERT on clinics is revoked; create_clinic_atomic enforces max_clinics (reset orgA from enterprise=100 to 3)
+    await pool.query('UPDATE subscriptions SET max_clinics=3 WHERE organization_id=$1', [orgA]);
+    await assert.rejects(
+      asUser(
+        ownerA,
+        "INSERT INTO clinics(organization_id,city_id,name,slug,district,address,phone) VALUES($1,$2,'Direct',$3,'D','A','011-1234567')",
+        [orgA, city, `direct-${randomUUID()}`],
+      ),
+      (e: unknown) => (e as { code: string }).code === '42501',
+      'Direct INSERT on clinics must be revoked',
+    );
+    const branch3Slug = `branch3-${randomUUID().slice(0, 8)}`;
+    const branch3 = await asUser<{ create_clinic_atomic: string }>(
+      ownerA,
+      'SELECT public.create_clinic_atomic($1,$2,$3,$4,$5,$6,$7)',
+      [orgA, city, 'Branch3', branch3Slug, 'District', 'Address', '011-7654321'],
+    );
+    assert.ok(branch3[0]?.create_clinic_atomic, '3rd clinic within max_clinics=3 must succeed');
+    await assert.rejects(
+      asUser(ownerA, 'SELECT public.create_clinic_atomic($1,$2,$3,$4,$5,$6,$7)', [
+        orgA,
+        city,
+        'Branch4',
+        `branch4-${randomUUID().slice(0, 8)}`,
+        'District',
+        'Address',
+        '011-7654322',
+      ]),
+      (e: unknown) =>
+        (e as { code: string }).code === 'P0008' &&
+        (e as { message: string }).message.includes('CLINIC_LIMIT_REACHED'),
+      '4th clinic beyond max_clinics=3 must reject with CLINIC_LIMIT_REACHED',
+    );
+
+    // 3) create_staff_appointment_atomic refuses non-patient UUID & does not link staff phone
+    // Earlier P0-3 test moved docA membership to clinicA2; restore clinicA so branch membership check passes.
+    await pool.query(
+      'UPDATE organization_members SET clinic_id=$1 WHERE organization_id=$2 AND user_id=$3',
+      [clinicA, orgA, docA],
+    );
+    await pool.query("UPDATE public.users SET phone='+963999000111' WHERE id=$1", [docA]);
+    const staffWalkInSlot = new Date(Date.now() + 72 * 3600000);
+    staffWalkInSlot.setUTCHours(10, 0, 0, 0);
+    const staffWalkInEnd = new Date(staffWalkInSlot.getTime() + 30 * 60000);
+    await assert.rejects(
+      asUser(
+        ownerA,
+        'SELECT * FROM public.create_staff_appointment_atomic($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+        [
+          docA,
+          clinicA,
+          staffWalkInSlot.toISOString(),
+          staffWalkInEnd.toISOString(),
+          'first_visit',
+          docA,
+          null,
+          null,
+          null,
+        ],
+      ),
+      (e: unknown) => (e as { code: string }).code === 'P0002',
+      'Passing a non-patient UUID to create_staff_appointment_atomic must fail',
+    );
+    const walkInCreated = await asUser<{ patient_id: string | null }>(
+      ownerA,
+      'SELECT * FROM public.create_staff_appointment_atomic($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+      [
+        docA,
+        clinicA,
+        staffWalkInSlot.toISOString(),
+        staffWalkInEnd.toISOString(),
+        'walk_in',
+        null,
+        'زائر مباشر',
+        '+963999000111',
+        null,
+      ],
+    );
+    assert.equal(
+      walkInCreated[0]?.patient_id,
+      null,
+      'Phone matching a non-patient staff account must never link patient_id to that staff user',
+    );
+
+    // 4) onboard_organization_atomic rejects unknown cities with 22023 INVALID_CITY
+    const badCityOwner = randomUUID();
+    extraUsers.push(badCityOwner);
+    await pool.query('INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES($1,$2,$3)', [
+      badCityOwner,
+      `badcity-${badCityOwner}@example.test`,
+      JSON.stringify({ full_name: 'Owner BadCity' }),
+    ]);
+    await assert.rejects(
+      asService(
+        'SELECT * FROM onboard_organization_atomic($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)',
+        [
+          badCityOwner,
+          `badcity-${badCityOwner}@example.test`,
+          'Owner BadCity',
+          'Bad City Clinic',
+          'مدينة-غير-موجودة',
+          'District',
+          '011-4455668',
+          `LIC-BAD-${badCityOwner.slice(0, 6)}`,
+          'solo_starter',
+          null,
+          null,
+          null,
+        ],
+      ),
+      (e: unknown) =>
+        (e as { code: string }).code === '22023' &&
+        (e as { message: string }).message.includes('INVALID_CITY'),
+      'Unknown city must reject with 22023 INVALID_CITY',
+    );
+
+    // 5) audit_logs immutability trigger blocks UPDATE and DELETE without allow_audit_purge
+    const sampleAudit = await pool.query<{ id: string }>(
+      'SELECT id FROM public.audit_logs WHERE organization_id=$1 LIMIT 1',
+      [orgA],
+    );
+    assert.ok(sampleAudit.rows[0]?.id, 'Expected at least one audit row for orgA');
+    await assert.rejects(
+      pool.query("UPDATE public.audit_logs SET action='tampered' WHERE id=$1", [
+        sampleAudit.rows[0].id,
+      ]),
+      (e: unknown) =>
+        (e as { code: string }).code === '42501' &&
+        (e as { message: string }).message.includes('AUDIT_LOG_IMMUTABLE'),
+      'UPDATE on audit_logs must be blocked by immutability trigger',
+    );
+    await assert.rejects(
+      pool.query('DELETE FROM public.audit_logs WHERE id=$1', [sampleAudit.rows[0].id]),
+      (e: unknown) =>
+        (e as { code: string }).code === '42501' &&
+        (e as { message: string }).message.includes('AUDIT_LOG_IMMUTABLE'),
+      'DELETE on audit_logs must be blocked without clinicbook.allow_audit_purge',
+    );
+
+    // 6) Solo clinic_owner can check in and complete their own appointment via transition_appointment
+    const soloOwnerId = randomUUID();
+    const soloOrgId = randomUUID();
+    const soloClinicId = randomUUID();
+    const soloApptId = randomUUID();
+    extraUsers.push(soloOwnerId);
+    extraOrgs.push(soloOrgId);
+    await pool.query('INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES($1,$2,$3)', [
+      soloOwnerId,
+      `solo-${soloOwnerId}@example.test`,
+      JSON.stringify({ full_name: 'Solo Owner Doctor' }),
+    ]);
+    await pool.query("UPDATE public.users SET role='clinic_owner' WHERE id=$1", [soloOwnerId]);
+    await pool.query(
+      "INSERT INTO organizations(id,name,slug,owner_id,verification_status) VALUES($1,$2,$2,$3,'approved')",
+      [soloOrgId, `solo-${soloOrgId}`, soloOwnerId],
+    );
+    await pool.query(
+      "INSERT INTO subscriptions(organization_id,tier,status,max_doctors,max_clinics) VALUES($1,'solo_starter','active',1,1)",
+      [soloOrgId],
+    );
+    await pool.query(
+      "INSERT INTO clinics(id,organization_id,city_id,name,slug,district,address,phone) VALUES($1,$2,$3,'SoloClinic',$4,'D','A','011-7778889')",
+      [soloClinicId, soloOrgId, city, `solo-clinic-${soloClinicId}`],
+    );
+    await pool.query(
+      "INSERT INTO doctors(id,organization_id,specialty_id,license_number,verification_status,consultation_fee) VALUES($1,$2,$3,$4,'approved',30)",
+      [soloOwnerId, soloOrgId, spec, `SOLO-${soloOwnerId.slice(0, 8)}`],
+    );
+    await pool.query(
+      "INSERT INTO organization_members(organization_id,clinic_id,user_id,member_role) VALUES($1,$2,$3,'owner')",
+      [soloOrgId, soloClinicId, soloOwnerId],
+    );
+    await pool.query(
+      "INSERT INTO appointments(id,organization_id,clinic_id,doctor_id,patient_id,start_at,end_at,status,visit_type,booking_source,fee_amount) VALUES($1,$2,$3,$4,$5,now()-interval '2 hours',now()-interval '90 minutes','confirmed','first_visit','patient_portal',30)",
+      [soloApptId, soloOrgId, soloClinicId, soloOwnerId, patientA],
+    );
+    const checkedInSolo = await asUser<{ status: string }>(
+      soloOwnerId,
+      'SELECT status FROM public.transition_appointment($1,$2,$3)',
+      [soloApptId, 'checked_in', null],
+    );
+    assert.equal(checkedInSolo[0]?.status, 'checked_in');
+    const completedSolo = await asUser<{ status: string }>(
+      soloOwnerId,
+      'SELECT status FROM public.transition_appointment($1,$2,$3)',
+      [soloApptId, 'completed', null],
+    );
+    assert.equal(completedSolo[0]?.status, 'completed');
+
+    console.log(
+      'PASS 20270101000001: reviews isolation, clinic quota RPC, walk-in staff guard, INVALID_CITY, audit immutability, solo clinic_owner transitions verified',
+    );
   } finally {
     if (inserted) {
       const allUsers = [...ids, ...extraUsers];
@@ -1691,24 +1907,43 @@ async function main() {
       const allOrgs = [
         ...new Set([orgA, orgB, ...extraOrgs, ...ownedTestOrgs.rows.map((r) => r.id)]),
       ];
-      await pool.query('DELETE FROM reviews WHERE doctor_id=ANY($1::uuid[])', [
-        [docA, docB, docPending],
-      ]);
-      // Local fixture teardown is the only hard-purge path. Production
-      // operations archive records and never set this database-owner override.
-      await pool.query("SELECT set_config('clinicbook.allow_medical_purge','on',false)");
-      await pool.query('DELETE FROM medical_records WHERE organization_id=ANY($1::uuid[])', [
-        allOrgs,
-      ]);
-      await pool.query('DELETE FROM availability_exceptions WHERE doctor_id=ANY($1::uuid[])', [
-        [docA, docB, docPending],
-      ]);
-      await pool.query('DELETE FROM audit_logs WHERE organization_id=ANY($1::uuid[])', [allOrgs]);
-      await pool.query('DELETE FROM appointments WHERE organization_id=ANY($1::uuid[])', [allOrgs]);
-      await pool.query('DELETE FROM organizations WHERE id=ANY($1::uuid[])', [allOrgs]);
-      await pool.query('DELETE FROM auth.users WHERE id=ANY($1::uuid[])', [allUsers]);
-      await pool.query('DELETE FROM cities WHERE id=$1', [city]);
-      await pool.query('DELETE FROM specialties WHERE id=$1', [spec]);
+      const teardownClient = await pool.connect();
+      try {
+        await teardownClient.query('BEGIN');
+        await teardownClient.query('DELETE FROM reviews WHERE doctor_id=ANY($1::uuid[])', [
+          [docA, docB, docPending],
+        ]);
+        // Local fixture teardown is the only hard-purge path. Production
+        // operations archive records and never set these database-owner overrides.
+        await teardownClient.query("SET LOCAL clinicbook.allow_medical_purge = 'on'");
+        await teardownClient.query("SET LOCAL clinicbook.allow_audit_purge = 'on'");
+        await teardownClient.query(
+          'DELETE FROM medical_records WHERE organization_id=ANY($1::uuid[])',
+          [allOrgs],
+        );
+        await teardownClient.query(
+          'DELETE FROM availability_exceptions WHERE doctor_id=ANY($1::uuid[])',
+          [[docA, docB, docPending]],
+        );
+        await teardownClient.query('DELETE FROM audit_logs WHERE organization_id=ANY($1::uuid[])', [
+          allOrgs,
+        ]);
+        await teardownClient.query(
+          'DELETE FROM appointments WHERE organization_id=ANY($1::uuid[])',
+          [allOrgs],
+        );
+        await teardownClient.query('DELETE FROM organizations WHERE id=ANY($1::uuid[])', [allOrgs]);
+        await teardownClient.query('DELETE FROM auth.users WHERE id=ANY($1::uuid[])', [allUsers]);
+        await teardownClient.query('DELETE FROM cities WHERE id=$1', [city]);
+        await teardownClient.query('DELETE FROM specialties WHERE id=$1', [spec]);
+        await teardownClient.query('COMMIT');
+      } catch (cleanupErr) {
+        await teardownClient.query('ROLLBACK').catch(() => {});
+        console.error('Teardown failed:', cleanupErr);
+        process.exitCode = 1;
+      } finally {
+        teardownClient.release();
+      }
     }
     await pool.end();
   }

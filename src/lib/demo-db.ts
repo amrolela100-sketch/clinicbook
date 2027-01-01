@@ -9,6 +9,9 @@ import { hashPasswordSync } from './auth/password';
 let _dbInstance: Database.Database | null = null;
 
 export function getDb(): Database.Database {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('demo-db is forbidden in production');
+  }
   const globalDb = globalThis as unknown as { clinicDb?: Database.Database };
   if (globalDb.clinicDb) return globalDb.clinicDb;
   if (_dbInstance) return _dbInstance;
@@ -228,7 +231,7 @@ function seed() {
         30,
         15,
         '#e5eaf4',
-        'doctor-3.jpg',
+        'doctor-3.webp',
       ],
       [
         'رنا الشامي',
@@ -237,7 +240,7 @@ function seed() {
         25,
         14,
         '#f3e8d7',
-        'doctor-4.jpg',
+        'doctor-4.webp',
       ],
       [
         'وسيم الجراح',
@@ -246,7 +249,7 @@ function seed() {
         20,
         14,
         '#e8eff5',
-        'doctor-5.jpg',
+        'doctor-5.webp',
       ],
       [
         'أمل الفايز',
@@ -255,7 +258,7 @@ function seed() {
         30,
         16,
         '#e5efdf',
-        'doctor-6.jpg',
+        'doctor-6.webp',
       ],
     ];
     specs.forEach((s, i) => {
@@ -338,7 +341,8 @@ function seed() {
     });
     for (let day = -6; day <= 0; day++)
       for (let i = 0; i < (day === 0 ? 16 : 10 + ((day + 6) % 5)); i++) {
-        const doc = get<Doctor>('doctor', `doctor-${(i % 4) + 1}`)!;
+        const doc = get<Doctor>('doctor', `doctor-${(i % 4) + 1}`);
+        if (!doc) continue;
         const start = fromZonedTime(
           `${localDate(day)}T${String(9 + Math.floor(i / 4)).padStart(2, '0')}:${i % 2 ? '30' : '00'}:00`,
           'Asia/Damascus',

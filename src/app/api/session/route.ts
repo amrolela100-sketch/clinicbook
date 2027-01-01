@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   createSession,
   deleteSession,
@@ -16,15 +16,38 @@ import { limitHttpRequest } from '@/lib/http-rate-limit';
 
 const sessionSchema = z.object({
   mode: z.enum(['signin', 'signup', 'reset', 'update-password', 'recover']).optional(),
-  accessToken: z.string().min(10).optional(),
-  refreshToken: z.string().min(4).optional(),
+  accessToken: z.string().min(10).max(4096).optional(),
+  refreshToken: z.string().min(4).max(4096).optional(),
   role: z.string().optional(),
-  email: z.string().email().optional(),
-  password: z.string().min(6).optional(),
-  fullName: z.string().min(2).max(100).optional(),
-  phone: z.string().min(7).max(25).optional(),
+  email: z.string().trim().toLowerCase().email().max(254).optional(),
+  password: z.string().min(6).max(128).optional(),
+  fullName: z.string().trim().min(2).max(100).optional(),
+  phone: z.string().trim().min(7).max(25).optional(),
   intent: z.enum(['patient', 'clinic_owner']).optional(),
 });
+
+function resolveAppOrigin(request: Request): string | null {
+  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (configured) {
+    try {
+      return new URL(configured).origin;
+    } catch {
+      return null;
+    }
+  }
+  if (process.env.NODE_ENV === 'production') {
+    return null;
+  }
+  try {
+    return new URL(request.url).origin;
+  } catch {
+    return null;
+  }
+}
+
+function hashKeyPart(value: string): string {
+  return createHash('sha256').update(value).digest('hex').slice(0, 32);
+}
 
 /** Translate common Supabase error messages to Arabic. */
 function translateAuthError(msg: string): string {
@@ -38,10 +61,10 @@ function translateAuthError(msg: string): string {
   if (msg.includes('password') && msg.includes('short'))
     return 'كلمة المرور قصيرة جداً (6 أحرف على الأقل).';
   if (msg.includes('not valid JSON') || msg.includes('<!doctype') || msg.includes('<!DOCTYPE'))
-    return 'محاولات كثيرة، جرّب بعد شوي.';
+    return 'محاولات كثيرة جداً. يرجى المحاولة بعد قليل.';
   if (msg.includes('fetch failed') || msg.includes('ENOTFOUND') || msg.includes('NetworkError'))
     return 'تعذر الاتصال بخادم السحابة (Supabase). يرجى التحقق من إعدادات الربط والإنترنت.';
-  return msg;
+  return 'تعذر إتمام عملية المصادقة. يرجى التحقق من البيانات والمحاولة مجدداً.';
 }
 
 export async function POST(request: Request) {
@@ -82,11 +105,19 @@ export async function POST(request: Request) {
   );
   if (rateResponse) return rateResponse;
   if (email) {
+    const isSignupAction = mode === 'signup' || Boolean(fullName && password);
+    const isResetAction = mode === 'reset';
+    const accountScope = isResetAction
+      ? '/api/session:reset'
+      : isSignupAction
+        ? '/api/session:signup'
+        : '/api/session:signin';
+    const accountIdentity = hashKeyPart(email);
     const accountRate = await limitHttpRequest(
       request,
-      '/api/session:account',
+      accountScope,
       RATE_LIMIT_CONFIGS.login,
-      email.trim().toLowerCase(),
+      accountIdentity,
     );
     if (accountRate) return accountRate;
   }
@@ -111,19 +142,17 @@ export async function POST(request: Request) {
     }
 
     try {
+      const origin = resolveAppOrigin(request);
+      if (!origin) {
+        return NextResponse.json(
+          { success: false, error: 'إعدادات رابط التطبيق غير مكتملة.' },
+          { status: 503 },
+        );
+      }
+
       const { createSupabaseServer } = await import('@/lib/supabase/server');
       const client = await createSupabaseServer();
-      let origin = process.env.NEXT_PUBLIC_APP_URL?.trim() ?? '';
-      if (origin) {
-        try {
-          origin = new URL(origin).origin;
-        } catch {
-          origin = '';
-        }
-      }
-      if (!origin) origin = new URL(request.url).origin;
-
-      const { error } = await client.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+      const { error } = await client.auth.resetPasswordForEmail(email, {
         redirectTo: `${origin}/auth/callback?next=${encodeURIComponent('/reset-password')}`,
       });
 
@@ -155,6 +184,12 @@ export async function POST(request: Request) {
   // the server. The reset page posts them here so they become a real session
   // before it offers to save a new password.
   if (mode === 'recover') {
+    if (demoEnabled() || !isSupabaseConfigured()) {
+      return NextResponse.json(
+        { success: false, error: 'استعادة كلمة المرور غير متاحة في وضع العرض.' },
+        { status: 503 },
+      );
+    }
     if (!accessToken || !refreshToken) {
       return NextResponse.json(
         { success: false, error: 'رابط الاستعادة غير مكتمل. اطلب رابطاً جديداً.' },
@@ -251,21 +286,12 @@ export async function POST(request: Request) {
       try {
         const { createSupabaseServer } = await import('@/lib/supabase/server');
         const client = await createSupabaseServer();
-        let origin = '';
-        const configuredAppUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
-        if (configuredAppUrl) {
-          try {
-            origin = new URL(configuredAppUrl).origin;
-          } catch {
-            origin = '';
-          }
-        }
+        const origin = resolveAppOrigin(request);
         if (!origin) {
-          try {
-            origin = new URL(request.url).origin;
-          } catch {
-            origin = '';
-          }
+          return NextResponse.json(
+            { success: false, error: 'إعدادات رابط التطبيق غير مكتملة.' },
+            { status: 503 },
+          );
         }
 
         const callbackTarget =
@@ -293,7 +319,7 @@ export async function POST(request: Request) {
                 success: false,
                 code: 'EMAIL_RATE_LIMIT',
                 error:
-                  'لم نتمكن من إرسال رسالة تأكيد الحساب: وصلنا حد الرسائل المسموح لهذه الساعة. لم يُنشأ حسابك. جرّب بعد نحو ساعة، أو اطلب من عيادتك أن ترسل لك دعوة (الدعوات لا تمر بهذا الحد)، أو استخدم «نسيت كلمة المرور» إن كان لديك حساب سابق.',
+                  'لم نتمكن من إرسال رسالة تأكيد الحساب: وصلنا حد الرسائل المسموح لهذه الساعة. لم يُنشأ حسابك. حاول بعد نحو ساعة، أو اطلب من عيادتك أن ترسل لك دعوة (الدعوات لا تمر بهذا الحد)، أو استخدم «نسيت كلمة المرور» إن كان لديك حساب سابق.',
               },
               { status: 422 },
             );
@@ -304,12 +330,26 @@ export async function POST(request: Request) {
           );
         }
 
+        // Supabase returns an obfuscated user with empty identities[] when the email
+        // already exists. Never call admin upsert or updateUserById in that case, or
+        // an unauthenticated signup could overwrite an existing account's profile/role.
+        if (
+          !data.user ||
+          (Array.isArray(data.user.identities) && data.user.identities.length === 0)
+        ) {
+          return NextResponse.json({
+            success: true,
+            needsConfirmation: true,
+            error: 'إذا كان البريد غير مسجل مسبقاً، فسيصلك رابط التأكيد إلى بريدك الإلكتروني.',
+          });
+        }
+
         // The profile row and the immutable app_metadata role must be written on
         // BOTH signup endings. Writing them only after the confirmation branch is
         // what made a clinic owner come out of signup as a patient: with email
         // confirmation on there is no session yet, so the branch returned first and
         // the trigger's default role ('patient') was the one that stuck.
-        const userId = data.user!.id;
+        const userId = data.user.id;
         const userRole: Role = effectiveIntent === 'clinic_owner' ? 'clinic_owner' : 'patient';
         let profileReady = false;
         try {
@@ -351,7 +391,7 @@ export async function POST(request: Request) {
               success: false,
               accountCreated: true,
               error:
-                'تم إنشاء الحساب لكن تعذر تجهيز الملف الشخصي. جرّب تسجيل الدخول بعد قليل، وإن تكرر الخطأ تواصل مع الدعم.',
+                'تم إنشاء الحساب لكن تعذر تجهيز الملف الشخصي. حاول تسجيل الدخول بعد قليل، وإن تكرر الخطأ تواصل مع الدعم.',
             },
             { status: 500 },
           );
@@ -548,7 +588,13 @@ export async function POST(request: Request) {
   );
 }
 
-export async function DELETE() {
+export async function DELETE(request: Request) {
+  const rateResponse = await limitHttpRequest(
+    request,
+    '/api/session:logout',
+    RATE_LIMIT_CONFIGS.login,
+  );
+  if (rateResponse) return rateResponse;
   await deleteSession();
   return NextResponse.json({ success: true });
 }

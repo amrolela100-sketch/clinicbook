@@ -45,15 +45,15 @@ import { Button } from './ui/button';
 import { Modal } from './ui/dialog';
 import type { Doctor } from '@/lib/types';
 import { formatDoctorName } from '@/lib/format';
+import { resolveDoctorImagePath } from '@/lib/domain/doctor-images';
+import {
+  formatDoctorCount,
+  formatFeeShort,
+  formatFeeUsd,
+  formatYearsExperience,
+  normalizeArabic,
+} from '@/lib/domain/locale';
 import { AgentChatLauncher } from './agent-chat-launcher';
-
-// Keep persisted portrait names unchanged; only these local originals have WebP copies.
-const optimizedDoctorImages = new Map([
-  ['doctor-4.jpg', 'doctor-4.webp'],
-  ['doctor-5.jpg', 'doctor-5.webp'],
-  ['doctor-6.jpg', 'doctor-6.webp'],
-  ['doctor-samir.jpg', 'doctor-samir.webp'],
-]);
 
 // Match the public grids' columns, gutters and maximum container width.
 const homeDoctorImageSizes = [
@@ -74,7 +74,7 @@ const searchDoctorImageSizes = [
 ].join(', ');
 
 function doctorImageSource(image: string) {
-  return `/images/${optimizedDoctorImages.get(image) ?? image}`;
+  return resolveDoctorImagePath(image) ?? '/images/doctor-1.jpg';
 }
 
 function DoctorAvatar({
@@ -116,14 +116,17 @@ export function PublicShell({ children }: { children: ReactNode }) {
   const [menu, setMenu] = useState(false);
   return (
     <div className="public-shell">
-      <div className="public-announcement">
-        <span className="live-dot" /> مساحة واحدة لرعاية أفضل{' '}
-        <span className="announcement-divider">|</span>
-        <span>حجز فوري وموثوق · نخبة من أفضل الأطباء والمراكز المعتمدة</span>
-      </div>
+      <a href="#main-content" className="skip-link">
+        تخطي إلى المحتوى الرئيسي
+      </a>
       <header className="public-header">
         <Logo />
-        <nav onClick={() => setMenu(false)} className={menu ? 'mobile-open' : ''}>
+        <nav
+          id="public-primary-nav"
+          aria-label="التنقل الرئيسي"
+          onClick={() => setMenu(false)}
+          className={menu ? 'mobile-open' : ''}
+        >
           <Link href="/search" aria-current={pathname === '/search' ? 'page' : undefined}>
             اكتشف الأطباء
           </Link>
@@ -136,22 +139,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
           </Link>
           {data?.user?.role === 'patient' && <Link href="/my-appointments">مواعيدي</Link>}
           {data?.user && (
-            <button
-              type="button"
-              onClick={logout}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: '#843a3a',
-                font: 'inherit',
-                cursor: 'pointer',
-                textAlign: 'inherit',
-                padding: '6px 0',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-              }}
-            >
+            <button type="button" className="nav-logout-btn" onClick={logout}>
               <LogOut size={16} /> تسجيل الخروج
             </button>
           )}
@@ -182,20 +170,23 @@ export function PublicShell({ children }: { children: ReactNode }) {
             </Link>
           )}
           <button
+            type="button"
             className="mobile-menu icon-button"
-            aria-label="فتح القائمة"
+            aria-label={menu ? 'إغلاق القائمة' : 'فتح القائمة'}
+            aria-expanded={menu}
+            aria-controls="public-primary-nav"
             onClick={() => setMenu(!menu)}
           >
             {menu ? <X /> : <Menu />}
           </button>
         </div>
       </header>
-      <main>{children}</main>
+      <main id="main-content">{children}</main>
       <AgentChatLauncher />
       <footer className="public-footer">
         <div>
           <Logo />
-          <p>نقرّب المسافة بينك وبين رعاية تستحقها.</p>
+          <p>حجز مواعيد طبية وإدارة عيادات ومراكز صحية بوضوح وموثوقية.</p>
         </div>
         <div>
           <Link href="/search">ابحث عن طبيب</Link>
@@ -203,8 +194,8 @@ export function PublicShell({ children }: { children: ReactNode }) {
           <Link href="/login">مساحة العمل</Link>
         </div>
         <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} ClinicBook. صُمّم بعناية.</span>
-          <span>بيئة عرض فقط · لا تستخدم بيانات طبية حقيقية</span>
+          <span>© {new Date().getFullYear()} ClinicBook.</span>
+          <span>بيئة عرض تجريبية · لا تستخدم بيانات طبية حقيقية</span>
           <span>
             العربية <span dir="ltr">AR</span>
           </span>
@@ -239,19 +230,12 @@ export function Home() {
           transition={{ duration: 0.6 }}
         >
           <div className="hero-eyebrow">
-            <span className="tiny-cross">+</span> لصحتك، ولراحة بالك
+            <span className="tiny-cross">+</span> حجز المواعيد الطبية في سوريا
           </div>
           <h1>
             رعاية أقرب.
             <br />
             <span>حياة أفضل.</span>
-            <svg className="headline-flower" viewBox="0 0 80 80" aria-hidden="true">
-              <path
-                d="M40 4v72M4 40h72M14 14l52 52M14 66l52-52"
-                stroke="currentColor"
-                strokeWidth="9"
-              />
-            </svg>
           </h1>
           <p className="hero-description">
             الطبيب المناسب، في الوقت المناسب.
@@ -319,19 +303,6 @@ export function Home() {
             fetchPriority="high"
             loading="eager"
           />
-          <div className="hero-photo-tag">
-            <span className="live-dot" /> هنا تبدأ حكاية رعاية أفضل
-          </div>
-          <div className="floating-booking">
-            <div className="booking-check">
-              <Check size={23} />
-            </div>
-            <div>
-              <strong>موعدك، صار أقرب</strong>
-              <p>احجز ببساطة، واطمئن أكثر.</p>
-            </div>
-            <span className="floating-stroke" />
-          </div>
           {reviewCount > 0 && (
             <div className="floating-rating">
               <div className="star-row">
@@ -350,14 +321,6 @@ export function Home() {
               </div>
             </div>
           )}
-          <svg className="visual-scribble" viewBox="0 0 110 80">
-            <path
-              d="M8 25C35-5 87 5 78 33S32 65 37 44s61-16 64 26"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            />
-          </svg>
         </motion.div>
       </section>
       <section className="specialties-section public-container">
@@ -481,17 +444,8 @@ export function Home() {
               <div className="mini-check">
                 <Check size={30} />
               </div>
-              <h3>يوم أكثر هدوءًا</h3>
-              <p>كل التفاصيل، تحت السيطرة.</p>
-              <div className="mini-bars">
-                <i />
-                <i />
-                <i />
-                <i />
-                <i />
-                <i />
-                <i />
-              </div>
+              <h3>تنظيم يومي أوضح</h3>
+              <p>جدول الأطباء، الحجوزات، والسجلات في مكان واحد.</p>
             </div>
           </div>
           <span className="cta-plus">+</span>
@@ -548,7 +502,7 @@ export function DoctorCard({
         <div className="doctor-card-bottom">
           {d.fee > 0 ? (
             <span>
-              <b>${d.fee.toLocaleString('en-US')}</b> <small>/ الكشفية</small>
+              <b dir="ltr">{formatFeeShort(d.fee)}</b> <small>/ الكشفية</small>
             </span>
           ) : (
             <span className="muted">الكشفية تُحدَّد في العيادة</span>
@@ -579,18 +533,38 @@ export function SearchPage() {
   }, [searchParams]);
   useEffect(() => {
     if (!todayOnly || !directory) return;
+    const controller = new AbortController();
     let active = true;
+    const dateParam = encodeURIComponent(today());
+    const targets = directory.filter(
+      (d) => d.verified && (!city || d.city === city) && (!specialty || d.specialty === specialty),
+    );
     setChecking(true);
-    Promise.all(
-      directory.map(async (d) => {
-        const r = await fetch(`/api/slots?doctorId=${d.id}&date=${today()}`);
-        const j = await r.json();
-        return j.data?.length ? d.id : '';
-      }),
-    )
-      .then((ids) => {
-        if (active) setAvailable(ids);
-      })
+    const batchSize = 6;
+    const checkAll = async () => {
+      const found: string[] = [];
+      for (let i = 0; i < targets.length; i += batchSize) {
+        if (!active) return;
+        const batch = targets.slice(i, i + batchSize);
+        const results = await Promise.allSettled(
+          batch.map(async (d) => {
+            const clinicQuery = d.clinicId ? `&clinicId=${encodeURIComponent(d.clinicId)}` : '';
+            const r = await fetch(
+              `/api/slots?doctorId=${encodeURIComponent(d.id)}&date=${dateParam}${clinicQuery}`,
+              { signal: controller.signal },
+            );
+            if (!r.ok) return '';
+            const j = (await r.json()) as { data?: unknown[] };
+            return Array.isArray(j.data) && j.data.length > 0 ? d.id : '';
+          }),
+        );
+        for (const res of results) {
+          if (res.status === 'fulfilled' && res.value) found.push(res.value);
+        }
+      }
+      if (active) setAvailable(found);
+    };
+    checkAll()
       .catch(() => {
         if (active) setAvailable([]);
       })
@@ -599,11 +573,11 @@ export function SearchPage() {
       });
     return () => {
       active = false;
+      controller.abort();
     };
-  }, [todayOnly, directory]);
+  }, [todayOnly, directory, city, specialty]);
   const publishedDoctors = (data?.doctors ?? []).filter((d) => d.verified);
-  // "No doctors yet" and "nothing matches these filters" are different problems,
-  // and only the second one is the visitor's to fix.
+  const normalizedQuery = normalizeArabic(query);
   const hasFilters = Boolean(city || specialty || district || query.trim() || todayOnly);
   const doctors = (data?.doctors ?? [])
     .filter(
@@ -612,7 +586,10 @@ export function SearchPage() {
         (!city || d.city === city) &&
         (!specialty || d.specialty === specialty) &&
         (!district || d.district === district) &&
-        (!query || `${d.name} ${d.specialty} ${d.clinic}`.includes(query)) &&
+        (!normalizedQuery ||
+          normalizeArabic(`${d.name} ${d.specialty} ${d.clinic} ${d.district}`).includes(
+            normalizedQuery,
+          )) &&
         (!todayOnly || available.includes(d.id)),
     )
     .sort((a, b) => (sort === 'fee' ? a.fee - b.fee : b.rating - a.rating));
@@ -623,9 +600,9 @@ export function SearchPage() {
         <span>/</span>اكتشف الأطباء
       </div>
       <PageHeading
-        eyebrow="رعايتك تبدأ من هنا"
+        eyebrow="دليل الأطباء المعتمدين"
         title="طبيب تثق به. موعد يناسبك."
-        description="اختر من بين أطباء معتمدين، وابدأ رحلتك نحو صحة أفضل."
+        description="اختر من بين أطباء معتمدين، وتصفح المواعيد المتاحة مباشرة."
       />
       <div className="search-toolbar">
         <div className="input-icon">
@@ -652,6 +629,7 @@ export function SearchPage() {
               <SlidersHorizontal size={18} /> تخصيص البحث
             </h3>
             <button
+              type="button"
               onClick={() => {
                 setCity('');
                 setSpecialty('');
@@ -691,24 +669,34 @@ export function SearchPage() {
               ))}
             </select>
           </Field>
-          <h4>التخصص الطبي</h4>
-          <div className="specialty-filters">
-            <label>
-              <input type="radio" checked={!specialty} onChange={() => setSpecialty('')} />
-              كل التخصصات
-            </label>
-            {specialties.map((s) => (
-              <label key={s.name}>
+          <fieldset className="specialty-fieldset">
+            <legend>التخصص الطبي</legend>
+            <div className="specialty-filters">
+              <label>
                 <input
                   type="radio"
-                  checked={s.name === specialty}
-                  onChange={() => setSpecialty(s.name)}
+                  name="specialty"
+                  value=""
+                  checked={!specialty}
+                  onChange={() => setSpecialty('')}
                 />
-                <s.icon size={17} />
-                {s.name}
+                كل التخصصات
               </label>
-            ))}
-          </div>
+              {specialties.map((s) => (
+                <label key={s.name}>
+                  <input
+                    type="radio"
+                    name="specialty"
+                    value={s.name}
+                    checked={s.name === specialty}
+                    onChange={() => setSpecialty(s.name)}
+                  />
+                  <s.icon size={17} />
+                  {s.name}
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <div className="filter-divider" />
           <label className="switch-line">
             <span>متاح اليوم</span>
@@ -732,9 +720,9 @@ export function SearchPage() {
                 ? 'جارٍ فحص المواعيد…'
                 : !hasFilters && publishedDoctors.length === 0
                   ? 'لا يوجد أطباء منشورون بعد'
-                  : `${doctors.length} أطباء يناسبون بحثك`}
+                  : `${formatDoctorCount(doctors.length)} في النتائج`}
             </strong>
-            <span>اختر الرعاية التي تستحقها</span>
+            <span>اختر الموعد المناسب</span>
           </div>
           {doctors.length ? (
             <div className="doctor-grid search-doctors">
@@ -790,7 +778,7 @@ export function DoctorPage({ id }: { id: string }) {
     let active = true;
     setLoading(true);
     setSelected('');
-    fetch(`/api/slots?doctorId=${id}&date=${date}`)
+    fetch(`/api/slots?doctorId=${encodeURIComponent(id)}&date=${encodeURIComponent(date)}`)
       .then((r) => r.json())
       .then((j) => {
         if (active) {
@@ -866,7 +854,7 @@ export function DoctorPage({ id }: { id: string }) {
           <section className="profile-card">
             <div className="profile-cover" style={{ background: d.color }}>
               <span className="profile-cross">+</span>
-              <span className="profile-cover-label">كل تفصيلة في رعايتك، تهمّنا.</span>
+              <span className="profile-cover-label">ملف طبيب معتمد</span>
             </div>
             <div className="profile-main">
               <DoctorAvatar name={d.name} image={d.image} size="lg" />
@@ -883,7 +871,7 @@ export function DoctorPage({ id }: { id: string }) {
                 {d.experience > 0 && (
                   <span>
                     <Stethoscope size={17} />
-                    {d.experience} سنة خبرة
+                    {formatYearsExperience(d.experience)}
                   </span>
                 )}
                 <span>
@@ -891,13 +879,12 @@ export function DoctorPage({ id }: { id: string }) {
                   {d.city}، {d.district}
                 </span>
               </div>
-              <div className="profile-about">
-                <h3>تعرف إلى طبيبك</h3>
-                <p>
-                  {d.bio} نؤمن أن الاستماع الجيد هو البداية لرعاية أفضل، ونحرص على تقديم رعاية طبية
-                  مريحة وواضحة في كل زيارة.
-                </p>
-              </div>
+              {d.bio && (
+                <div className="profile-about">
+                  <h3>نبذة عن الطبيب</h3>
+                  <p>{d.bio}</p>
+                </div>
+              )}
               <div className="clinic-address">
                 <span className="soft-icon">
                   <Building2 size={24} />
@@ -945,16 +932,14 @@ export function DoctorPage({ id }: { id: string }) {
               <CalendarDays size={22} />
             </span>
             <div>
-              <h2>وقت لصحتك</h2>
-              <p>اختر يومًا وموعدًا يناسبك</p>
+              <h2>احجز موعدك</h2>
+              <p>اختر يوماً ووقتاً يناسبك</p>
             </div>
           </div>
           {d.fee > 0 && (
             <div className="booking-price">
               <span>قيمة الكشفية</span>
-              <strong>
-                {d.fee} <small>دولار</small>
-              </strong>
+              <strong>{formatFeeUsd(d.fee)}</strong>
             </div>
           )}
           <div className="date-control">
@@ -1041,7 +1026,7 @@ export function DoctorPage({ id }: { id: string }) {
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title="خطوة أخيرة، لصحتك"
+        title="مراجعة تفاصيل الموعد"
         description="راجع تفاصيل موعدك قبل إرسال طلب الحجز."
       >
         {data?.user?.role === 'patient' ? (
@@ -1068,10 +1053,10 @@ export function DoctorPage({ id }: { id: string }) {
             <Field label="نوع الزيارة">
               <select value={visit} onChange={(e) => setVisit(e.target.value)}>
                 <option value="first_visit">
-                  {d.fee > 0 ? `كشف جديد — ${d.fee} دولار` : 'كشف جديد'}
+                  {d.fee > 0 ? `كشف جديد — ${formatFeeUsd(d.fee)}` : 'كشف جديد'}
                 </option>
                 <option value="follow_up">
-                  {d.followUpFee > 0 ? `مراجعة — ${d.followUpFee} دولار` : 'مراجعة'}
+                  {d.followUpFee > 0 ? `مراجعة — ${formatFeeUsd(d.followUpFee)}` : 'مراجعة'}
                 </option>
               </select>
             </Field>

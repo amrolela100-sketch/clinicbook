@@ -39,7 +39,7 @@ describe('Full-Stack Audit Pass #2 Remediation Suite (REM-V2-01..REM-V2-06)', ()
         expect(res.data.intent).toBe('emergency');
         expect(res.data.emergency).toBe(true);
         expect(res.data.reply).toContain('110');
-        expect(res.data.reply).toContain('997');
+        expect(res.data.reply).not.toContain('997');
       }
     }
   });
@@ -56,7 +56,8 @@ describe('Full-Stack Audit Pass #2 Remediation Suite (REM-V2-01..REM-V2-06)', ()
     expect(priceRes.success).toBe(true);
     if (priceRes.success) {
       expect(priceRes.data.reply).toContain('أسعار الكشفيات المعتمدة');
-      expect(priceRes.data.reply).toContain('ل.س');
+      expect(priceRes.data.reply).toContain('دولار');
+      expect(priceRes.data.reply).not.toContain('ل.س');
     }
 
     const locRes = await processAgentMessage({ message: 'وين العيادات والفروع المتاحة؟' });
@@ -168,14 +169,23 @@ describe('Full-Stack Audit Pass #2 Remediation Suite (REM-V2-01..REM-V2-06)', ()
       role: 'patient',
     };
 
-    const confirmRes = await processAgentMessage(
+    const patientConfirmRes = await processAgentMessage(
       { message: `تأكيد موعد ${testApptId}` },
       patientUser,
     );
-    expect(confirmRes.success).toBe(true);
-    if (confirmRes.success) {
-      expect(confirmRes.data.intent).toBe('booked');
-      expect(confirmRes.data.bookingDetails?.status).toBe('confirmed');
+    expect(patientConfirmRes.success).toBe(true);
+    if (patientConfirmRes.success) {
+      expect(patientConfirmRes.data.bookingDetails?.status).not.toBe('confirmed');
+    }
+
+    const ownerConfirmRes = await processAgentMessage(
+      { message: `تأكيد موعد ${testApptId}` },
+      { ...ownerOrg1, organizationId: sampleDocAppt.organizationId },
+    );
+    expect(ownerConfirmRes.success).toBe(true);
+    if (ownerConfirmRes.success) {
+      expect(ownerConfirmRes.data.intent).toBe('booked');
+      expect(ownerConfirmRes.data.bookingDetails?.status).toBe('confirmed');
     }
   });
 

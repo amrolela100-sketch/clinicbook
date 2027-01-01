@@ -1,11 +1,10 @@
 import { z } from 'zod';
 import { defineTool } from '../types';
-import { demoEnabled } from '@/lib/auth/session';
-import type { User } from '@/lib/types';
+import { currentUser, demoEnabled } from '@/lib/auth/session';
 
 /**
- * أداة حجز موعد ذري للوكيل الذكي
- * تستدعي دالة الحجز الرسمية حسب وضع التشغيل لمنع التعارض والحفاظ على تناسق قاعدة البيانات
+ * Atomic appointment booking tool invoked by the AI assistant.
+ * Identity is always derived from the verified server session actor, never tool input.
  */
 export default defineTool({
   name: 'book_appointment',
@@ -17,34 +16,16 @@ export default defineTool({
     phone: z.string().min(7).max(25).describe('رقم هاتف المريض للتواصل والتأكيد'),
     visitType: z.enum(['first_visit', 'follow_up', 'consultation']).default('first_visit'),
     notes: z.string().max(500).optional().describe('ملاحظات إضافية حول الزيارة'),
-    patientId: z.string().optional().describe('معرف المريض المسجل إن وجد'),
-    patientEmail: z.string().email().optional().describe('بريد المريض المسجل إن وجد'),
   }),
-  async execute({
-    doctorId,
-    start,
-    patientName,
-    phone,
-    visitType,
-    notes,
-    patientId,
-    patientEmail,
-  }) {
-    if (!patientId) {
+  async execute({ doctorId, start, patientName, phone, visitType, notes }, context) {
+    const actor = context?.actor ?? (await currentUser().catch(() => null));
+    if (!actor || actor.role !== 'patient') {
       return {
         success: false,
         code: 'UNAUTHORIZED',
         error: 'حجز الموعد يتطلب حساب مريض مسجّل ومسجل دخوله.',
       };
     }
-
-    // استخدام هوية المريض الحقيقية الموثقة من الجلسة
-    const patientUser: User = {
-      id: patientId,
-      name: patientName,
-      email: patientEmail || `patient-${patientId}@clinicbook.local`,
-      role: 'patient',
-    };
 
     const bookingPayload = {
       doctorId,
@@ -58,7 +39,7 @@ export default defineTool({
     };
 
     const bookingResult = demoEnabled()
-      ? (await import('@/lib/services/booking-service')).createBooking(patientUser, bookingPayload)
+      ? (await import('@/lib/services/booking-service')).createBooking(actor, bookingPayload)
       : await (
           await import('@/lib/services/supabase-booking-service')
         ).createSupabaseBooking(bookingPayload);

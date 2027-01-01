@@ -33,9 +33,11 @@ function attribute(markup: string, name: string) {
 
 describe('Public doctor portrait rendering', () => {
   it.each([
+    ['doctor-3.jpg', '/images/doctor-3.webp'],
     ['doctor-4.jpg', '/images/doctor-4.webp'],
     ['doctor-5.jpg', '/images/doctor-5.webp'],
     ['doctor-6.jpg', '/images/doctor-6.webp'],
+    ['doctor-hala.webp', '/images/doctor-hala.webp'],
     ['doctor-samir.jpg', '/images/doctor-samir.webp'],
   ])('renders %s as a responsive, accessible portrait below 150 KB', async (original, source) => {
     const markup = renderToStaticMarkup(

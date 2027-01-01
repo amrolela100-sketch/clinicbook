@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
-import { timingSafeEqual } from 'node:crypto';
-import { demoEnabled } from '@/lib/auth/session';
-import type { User } from '@/lib/types';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
+import { demoEnabled } from '@/lib/auth/session';
+import { limitHttpRequest } from '@/lib/http-rate-limit';
+import { RATE_LIMIT_CONFIGS } from '@/lib/rate-limit';
+import type { User } from '@/lib/types';
 
 const jobCounts = z.object({
   expiredCount: z.number().int().nonnegative(),
@@ -16,16 +18,22 @@ function cronResponse(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 }
 
+function constantTimeSecretMatch(providedHeader: string, expectedSecret: string): boolean {
+  const providedDigest = createHash('sha256').update(providedHeader).digest();
+  const expectedDigest = createHash('sha256').update(`Bearer ${expectedSecret}`).digest();
+  return timingSafeEqual(providedDigest, expectedDigest);
+}
+
 /**
- * نقطة النهاية السحابية للمهام المجدولة الدائمة (Automated Retention Cron)
- * تستدعيها Vercel Cron أو أي مجدول مهام خارجي دورياً لرصد وتأكيد مواعيد الـ 24 ساعة القادمة
+ * Cloud retention cron endpoint invoked periodically to expire stale holds
+ * and process retention jobs.
  */
 export async function POST(req: Request) {
   try {
     const authHeader = req.headers.get('authorization') ?? '';
-    const cronSecret = process.env.CRON_SECRET;
+    const cronSecret = process.env.CRON_SECRET?.trim() ?? '';
 
-    if (!cronSecret) {
+    if (!cronSecret || (process.env.NODE_ENV === 'production' && cronSecret.length < 32)) {
       return cronResponse(
         {
           success: false,
@@ -36,12 +44,14 @@ export async function POST(req: Request) {
       );
     }
 
-    const expectedHeader = `Bearer ${cronSecret}`;
-    const authBuf = Buffer.from(authHeader);
-    const expBuf = Buffer.from(expectedHeader);
-    const valid = authBuf.length === expBuf.length && timingSafeEqual(authBuf, expBuf);
+    if (!constantTimeSecretMatch(authHeader, cronSecret)) {
+      const rateResponse = await limitHttpRequest(
+        req,
+        '/api/cron/retention:auth_fail',
+        RATE_LIMIT_CONFIGS.login,
+      );
+      if (rateResponse) return rateResponse;
 
-    if (!valid) {
       return cronResponse(
         {
           success: false,
@@ -85,7 +95,7 @@ export async function POST(req: Request) {
     }
 
     const { checkUpcomingAppointmentsRetention } =
-      await import('../../../../../agent/schedules/appointment_retention');
+      await import('@/lib/agent/schedules/appointment_retention');
     const { audit, appointments, expirePending } = await import('@/lib/demo-db');
 
     const expiredCount = appointments().filter(
@@ -105,7 +115,6 @@ export async function POST(req: Request) {
       role: 'super_admin',
     };
 
-    // تسجيل عمليات المراقبة في سجل التدقيق
     if (retentionResult.candidatesForConfirmation.length > 0) {
       for (const candidate of retentionResult.candidatesForConfirmation) {
         audit(systemBot, 'appointment.retention_scanned', candidate.appointmentId);
@@ -134,7 +143,6 @@ export async function POST(req: Request) {
   }
 }
 
-// دعم الـ GET لتسهيل الفحص الدوري عبر Vercel Cron
 export async function GET(req: Request) {
   return POST(req);
 }

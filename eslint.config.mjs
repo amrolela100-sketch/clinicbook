@@ -50,12 +50,6 @@ const config = [
     // TypeScript checks undefined symbols; core no-undef misreads type-only names.
     rules: { 'no-undef': 'off' },
   },
-  {
-    files: ['tests/**/*.ts'],
-    // Test adapters model fluent third-party clients whose callback values are
-    // intentionally heterogeneous; production code retains the strict rule.
-    rules: { '@typescript-eslint/no-explicit-any': 'off' },
-  },
 ];
 
 export default config;

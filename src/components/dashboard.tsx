@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   CalendarDays,
@@ -13,7 +13,6 @@ import {
   Search,
   CalendarCheck2,
   HeartPulse,
-  Stethoscope,
 } from 'lucide-react';
 import { useApp } from './app-provider';
 import { Avatar, CardHeading, PageHeading, today, dateKey } from './shared';
@@ -21,6 +20,7 @@ import { Button } from './ui/button';
 import { WalkInButton, AppointmentTable } from './appointment-tools';
 import type { Appointment } from '@/lib/types';
 import { formatDoctorName } from '@/lib/format';
+import { formatDoctorCount, formatFeeShort } from '@/lib/domain/locale';
 export function Dashboard() {
   const { data } = useApp();
   const [tab, setTab] = useState('all'),
@@ -37,8 +37,8 @@ export function Dashboard() {
   return (
     <>
       <PageHeading
-        title={`${greeting}، ${data?.user?.name.split(' ')[0] ?? 'عمر'} ${new Date().getHours() < 12 ? '☀' : ''}`}
-        description="يوم جديد، وفرصة جديدة لنصنع فرقًا في حياة مرضانا."
+        title={`${greeting}، ${data?.user?.name.split(' ')[0] ?? ''}`.replace(/،\s*$/, '')}
+        description={`لديك ${daily.length} موعداً اليوم و${pending.length} طلبات بانتظار التأكيد.`}
       >
         <span className="date-chip">
           <CalendarDays size={17} />
@@ -52,31 +52,6 @@ export function Dashboard() {
         </span>
         <WalkInButton />
       </PageHeading>
-      <div className="welcome-banner">
-        <div className="welcome-banner-icon">
-          <Stethoscope size={32} strokeWidth={1.5} />
-        </div>
-        <div>
-          <span className="welcome-eyebrow">كل التفاصيل في مكانها</span>
-          <h3>أنت تعتني بمرضاك، ونحن نعتني بيومك.</h3>
-          <p>
-            لديك <b>{daily.length} موعدًا</b> اليوم، و<span>{pending.length} طلبات</span> بانتظار
-            التأكيد. لنجعله يومًا مميزًا.
-          </p>
-        </div>
-        <Link href="/workspace/appointments">
-          استعرض مواعيد اليوم <ArrowLeft size={17} />
-        </Link>
-        <div className="banner-art" aria-hidden="true">
-          <svg viewBox="0 0 190 120">
-            <circle cx="122" cy="65" r="63" fill="none" stroke="#b7d3c6" />
-            <circle cx="122" cy="65" r="44" fill="none" stroke="#b7d3c6" />
-            <path d="M82 65h23l9-20 14 40 9-20h28" fill="none" stroke="#679886" strokeWidth="2" />
-            <circle cx="167" cy="36" r="9" fill="#c4d7a4" />
-            <path d="M63 19v20m-10-10h20" stroke="#80a995" strokeWidth="2" />
-          </svg>
-        </div>
-      </div>
       <div className="stats-grid">
         {[
           {
@@ -85,31 +60,27 @@ export function Dashboard() {
             detail: 'جميع الحجوزات لهذا اليوم',
             icon: CalendarDays,
             variant: 'mint',
-            bars: [5, 8, 6, 10, 7, 12, 9, 14],
           },
           {
             title: 'في غرفة الانتظار',
             value: waiting.length,
-            detail: 'مرضى بانتظار الرعاية',
+            detail: 'مرضى مسجلو الوصول',
             icon: Users,
             variant: 'blue',
-            bars: [4, 8, 5, 7, 6, 10, 5, 8],
           },
           {
             title: 'طلبات بانتظار التأكيد',
             value: pending.length,
-            detail: 'امنح مرضاك بداية مطمئنة',
+            detail: 'بانتظار مراجعة الاستقبال',
             icon: Clock3,
             variant: 'orange',
-            bars: [10, 7, 9, 5, 8, 6, 4, 7],
           },
           {
             title: 'إيرادات اليوم',
-            value: `$${revenue}`,
-            detail: 'الكشفيات المحصّلة نقدًا',
+            value: formatFeeShort(revenue),
+            detail: 'الكشفيات المحصّلة نقداً',
             icon: Wallet,
-            variant: 'violet',
-            bars: [4, 6, 5, 8, 6, 10, 9, 13],
+            variant: 'mint',
           },
         ].map((s, i) => (
           <motion.div
@@ -117,7 +88,7 @@ export function Dashboard() {
             key={s.title}
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.07, duration: 0.35 }}
+            transition={{ delay: i * 0.05, duration: 0.3 }}
           >
             <div className="stat-top">
               <span>{s.title}</span>
@@ -127,11 +98,6 @@ export function Dashboard() {
             </div>
             <div className="stat-middle">
               <strong dir="ltr">{s.value}</strong>
-              <div className={`stat-spark ${s.variant}`} aria-hidden="true">
-                {s.bars.map((h, n) => (
-                  <i key={n} style={{ height: h * 2.5, opacity: 0.25 + n * 0.1 }} />
-                ))}
-              </div>
             </div>
             <div className="stat-bottom">
               <span className={`stat-dot ${s.variant}`} />
@@ -142,15 +108,17 @@ export function Dashboard() {
       </div>
       <div className="dashboard-chart-row">
         <section className="card activity-card">
-          <CardHeading title="نبض المركز" subtitle="صورة أوضح لنشاط المواعيد خلال الأيام الماضية">
+          <CardHeading title="نشاط المركز" subtitle="توزيع المواعيد المسجلة خلال الأيام الماضية">
             <div className="segmented">
               <button
+                type="button"
                 className={period === 'week' ? 'selected' : ''}
                 onClick={() => setPeriod('week')}
               >
                 هذا الأسبوع
               </button>
               <button
+                type="button"
                 className={period === 'month' ? 'selected' : ''}
                 onClick={() => setPeriod('month')}
               >
@@ -263,8 +231,8 @@ export function Dashboard() {
           </div>
         </section>
         <section className="card doctors-today">
-          <CardHeading title="فريقك اليوم" subtitle="رعاية نعمل من أجلها معًا">
-            <span className="small-count">{doctors.length} أطباء</span>
+          <CardHeading title="أطباء المركز" subtitle="جدول المواعيد المسجلة اليوم">
+            <span className="small-count">{formatDoctorCount(doctors.length)}</span>
           </CardHeading>
           {doctors.map((d) => {
             const count = daily.filter((a) => a.doctorId === d.id).length;
@@ -287,7 +255,7 @@ export function Dashboard() {
           })}
           <div className="team-card-bottom">
             <span className="live-dot" />
-            معًا نصنع رعاية طبية أفضل
+            تحديث فوري لجدول اليوم
             <HeartPulse size={17} />
           </div>
         </section>
@@ -304,6 +272,7 @@ export function ActivityChart({
   period?: string;
   money?: boolean;
 }) {
+  const gradientId = useId();
   const days = Array.from({ length: period === 'week' ? 7 : 14 }, (_, i) => {
     const d = new Date();
     d.setDate(d.getDate() - (period === 'week' ? 6 : 13) + i);
@@ -348,7 +317,7 @@ export function ActivityChart({
           preserveAspectRatio="none"
         >
           <defs>
-            <linearGradient id="chart-fill" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#accbbb" stopOpacity=".45" />
               <stop offset="100%" stopColor="#dceae2" stopOpacity=".08" />
             </linearGradient>
@@ -363,12 +332,12 @@ export function ActivityChart({
                 stroke="#e9eeea"
                 strokeDasharray="4 5"
               />
-              <text x="26" y={49 + i * 43} fill="#97a39a" fontSize="10" textAnchor="middle">
+              <text x="26" y={49 + i * 43} fill="#97a39a" fontSize="11" textAnchor="middle">
                 {Math.round(max * (1 - i / 3))}
               </text>
             </g>
           ))}
-          <path d={area} fill="url(#chart-fill)" />
+          <path d={area} fill={`url(#${gradientId})`} />
           <motion.path
             d={path}
             fill="none"

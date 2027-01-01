@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
+vi.mock('server-only', () => ({}));
+
 const cronAdmin = vi.hoisted(() => ({
   rpcCalls: [] as Array<{ fn: string; args: unknown }>,
   tables: [] as string[],

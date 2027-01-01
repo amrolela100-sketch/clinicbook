@@ -1,57 +1,15 @@
-import { describe, it, expect, vi } from 'vitest';
-import findSlotsTool from '../../agent/tools/find_available_slots';
-import bookAppointmentTool from '../../agent/tools/book_appointment';
-import handlePatientResponseTool from '../../agent/tools/handle_patient_response';
-import { checkUpcomingAppointmentsRetention } from '../../agent/schedules/appointment_retention';
+import { describe, it, expect } from 'vitest';
+import bookAppointmentTool from '../../src/lib/agent/tools/book_appointment';
+import handlePatientResponseTool from '../../src/lib/agent/tools/handle_patient_response';
+import getClinicSummaryTool from '../../src/lib/agent/tools/get_clinic_summary';
+import { checkUpcomingAppointmentsRetention } from '../../src/lib/agent/schedules/appointment_retention';
 import { all, appointments, saveAppointment, db } from '../../src/lib/demo-db';
-import type { Doctor } from '../../src/lib/types';
+import type { Doctor, User } from '../../src/lib/types';
 
-describe('ClinicBook Eve AI Agent Tools & Schedules', () => {
-  it('loads the agent model from configuration with a safe default', async () => {
-    vi.resetModules();
-    vi.stubEnv('AGENTROUTER_MODEL', 'synthetic/model');
-    expect((await import('../../agent/agent')).default).toMatchObject({
-      model: 'synthetic/model',
-      reasoning: 'low',
-      temperature: 0.2,
-    });
-    vi.stubEnv('AGENTROUTER_MODEL', '');
-    vi.resetModules();
-    expect((await import('../../agent/agent')).default.model).toBe('gpt-5.6-sol');
-    vi.unstubAllEnvs();
-  });
+describe('ClinicBook AI Agent Tools & Schedules', () => {
+  it('book_appointment rejects invalid ISO datetime parameters via Zod', async () => {
+    const firstDoctor = all<Doctor>('doctor')[0];
 
-  it('find_available_slots returns doctors and available slots', async () => {
-    const doctors = all<Doctor>('doctor').filter((d) => d.verified);
-    expect(doctors.length).toBeGreaterThan(0);
-
-    const firstDoctor = doctors[0];
-    const result = (await findSlotsTool.execute({
-      doctorId: firstDoctor.id,
-      date: '2026-10-25',
-    })) as { success: boolean; doctors: Array<{ doctorId: string; specialty: string }> };
-
-    expect(result.success).toBe(true);
-    expect(result.doctors).toHaveLength(1);
-    expect(result.doctors[0].doctorId).toBe(firstDoctor.id);
-  });
-
-  it('find_available_slots filters by specialty', async () => {
-    const result = (await findSlotsTool.execute({
-      specialty: 'القلب',
-      date: '2026-10-25',
-    })) as { success: boolean; doctors: Array<{ doctorId: string; specialty: string }> };
-
-    expect(result.success).toBe(true);
-    expect(result.doctors.length).toBeGreaterThan(0);
-    expect(result.doctors[0].specialty).toContain('القلب');
-  });
-
-  it('book_appointment rejects invalid phone number or parameters via Zod', async () => {
-    const doctors = all<Doctor>('doctor');
-    const firstDoctor = doctors[0];
-
-    // Invalid ISO datetime
     await expect(
       bookAppointmentTool.inputSchema.parseAsync({
         doctorId: firstDoctor.id,
@@ -62,13 +20,43 @@ describe('ClinicBook Eve AI Agent Tools & Schedules', () => {
     ).rejects.toThrow();
   });
 
-  it('handle_patient_response gracefully handles non-existent appointment', async () => {
-    const result = (await handlePatientResponseTool.execute({
+  it('book_appointment requires an authenticated patient actor', async () => {
+    const firstDoctor = all<Doctor>('doctor')[0];
+    const res = await bookAppointmentTool.execute({
+      doctorId: firstDoctor.id,
+      start: '2030-01-02T09:00:00.000Z',
+      patientName: 'مريض اختبار',
+      phone: '+963991112233',
+      visitType: 'first_visit',
+    });
+    expect(res.success).toBe(false);
+    expect(res.code).toBe('UNAUTHORIZED');
+  });
+
+  it('handle_patient_response denies unauthenticated actors and returns NOT_FOUND for authorized staff on missing appointment', async () => {
+    const unauth = await handlePatientResponseTool.execute({
       appointmentId: 'non-existent-uuid',
       action: 'confirm_attendance',
       reason: '',
-    })) as { success: boolean; code?: string };
+    });
+    expect(unauth.success).toBe(false);
+    expect(unauth.code).toBe('FORBIDDEN');
 
+    const ownerActor: User = {
+      id: 'owner-1',
+      name: 'مالك المركز',
+      email: 'owner@clinic1.demo',
+      role: 'clinic_owner',
+      organizationId: 'org-1',
+    };
+    const result = await handlePatientResponseTool.execute(
+      {
+        appointmentId: 'non-existent-uuid',
+        action: 'confirm_attendance',
+        reason: '',
+      },
+      { actor: ownerActor },
+    );
     expect(result.success).toBe(false);
     expect(result.code).toBe('NOT_FOUND');
   });
@@ -80,12 +68,23 @@ describe('ClinicBook Eve AI Agent Tools & Schedules', () => {
     expect(Array.isArray(result.candidatesForConfirmation)).toBe(true);
   });
 
-  it('get_clinic_summary computes daily operational metrics', async () => {
-    const { default: getClinicSummaryTool } = await import('../../agent/tools/get_clinic_summary');
-    const result = await getClinicSummaryTool.execute({
-      date: '2026-10-18',
-    });
+  it('get_clinic_summary denies unauthenticated calls and computes metrics for authorized staff', async () => {
+    const denied = await getClinicSummaryTool.execute({ date: '2026-10-18' });
+    expect(denied.success).toBe(false);
+    expect(denied.summary.totalAppointments).toBe(0);
 
+    const template = appointments()[0];
+    const ownerActor: User = {
+      id: 'owner-1',
+      name: 'مالك المركز',
+      email: 'owner@clinic1.demo',
+      role: 'clinic_owner',
+      organizationId: template.organizationId,
+    };
+    const result = await getClinicSummaryTool.execute(
+      { date: '2026-10-18' },
+      { actor: ownerActor },
+    );
     expect(result.success).toBe(true);
     expect(result.summary).toHaveProperty('totalAppointments');
     expect(result.summary).toHaveProperty('totalEstimatedRevenue');
@@ -95,6 +94,13 @@ describe('ClinicBook Eve AI Agent Tools & Schedules', () => {
   it('assigns a late UTC appointment to the following Damascus day in demo summaries', async () => {
     const template = appointments()[0];
     const id = 'timezone-summary-midnight-fixture';
+    const ownerActor: User = {
+      id: 'owner-1',
+      name: 'مالك المركز',
+      email: 'owner@clinic1.demo',
+      role: 'clinic_owner',
+      organizationId: template.organizationId,
+    };
     saveAppointment({
       ...template,
       id,
@@ -104,17 +110,16 @@ describe('ClinicBook Eve AI Agent Tools & Schedules', () => {
       fee: 42,
     });
     try {
-      const { default: summaryTool } = await import('../../agent/tools/get_clinic_summary');
-      const nextDay = await summaryTool.execute({
-        date: '2030-01-02',
-        organizationId: template.organizationId,
-      });
+      const nextDay = await getClinicSummaryTool.execute(
+        { date: '2030-01-02' },
+        { actor: ownerActor },
+      );
       expect(nextDay.summary.totalAppointments).toBe(1);
       expect(nextDay.summary.totalEstimatedRevenue).toBe(42);
-      const utcDay = await summaryTool.execute({
-        date: '2030-01-01',
-        organizationId: template.organizationId,
-      });
+      const utcDay = await getClinicSummaryTool.execute(
+        { date: '2030-01-01' },
+        { actor: ownerActor },
+      );
       expect(utcDay.summary.totalAppointments).toBe(0);
     } finally {
       db.prepare('DELETE FROM appointments WHERE id=?').run(id);

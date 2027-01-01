@@ -29,7 +29,7 @@ export function AgentChatLauncher() {
     <>
       {tooltip && (
         <div role="status" className="agent-tooltip-bubble">
-          <Sparkles className="h-4 w-4 text-emerald-600 shrink-0" />
+          <Sparkles className="h-4 w-4 text-emerald-700 shrink-0" />
           <button
             type="button"
             onClick={() => setLoaded(true)}

@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { getSupabaseSlots } from '@/lib/services/supabase-booking-service';
 import { RATE_LIMIT_CONFIGS } from '@/lib/rate-limit';
 import { limitHttpRequest } from '@/lib/http-rate-limit';
+import { isValidCalendarDate } from '@/lib/domain/locale';
 import { z } from 'zod';
 
 export async function GET(request: Request) {
@@ -14,10 +15,7 @@ export async function GET(request: Request) {
   const p = z
     .object({
       doctorId: z.string().min(1),
-      date: z
-        .string()
-        .regex(/^\d{4}-\d{2}-\d{2}$/)
-        .refine((v) => !isNaN(new Date(v).getTime())),
+      date: z.string().refine(isValidCalendarDate),
       clinicId: z.string().optional(),
     })
     .safeParse(q);
@@ -30,15 +28,16 @@ export async function GET(request: Request) {
 
   if (!demoEnabled()) {
     const result = await getSupabaseSlots(p.data.doctorId, p.data.date, p.data.clinicId);
+    const status = result.success ? 200 : result.code === 'INTERNAL_ERROR' ? 500 : 422;
     return NextResponse.json(result, {
-      status: result.success ? 200 : 422,
+      status,
       headers: { 'Cache-Control': 'no-store' },
     });
   }
 
   const { slotsFor } = await import('@/lib/services/booking-service');
   return NextResponse.json(
-    { success: true, data: slotsFor(p.data.doctorId, p.data.date) },
+    { success: true, data: slotsFor(p.data.doctorId, p.data.date, new Date(), p.data.clinicId) },
     { headers: { 'Cache-Control': 'no-store' } },
   );
 }

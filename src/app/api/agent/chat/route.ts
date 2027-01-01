@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { processAgentMessage } from '@/lib/services/agent-service';
-import bookAppointmentTool from '../../../../../agent/tools/book_appointment';
+import bookAppointmentTool from '@/lib/agent/tools/book_appointment';
 import { currentUser } from '@/lib/auth/session';
+import { isValidCalendarDate } from '@/lib/domain/locale';
 import { RATE_LIMIT_CONFIGS } from '@/lib/rate-limit';
 import { limitHttpRequest } from '@/lib/http-rate-limit';
 
@@ -15,10 +16,7 @@ const chatRequestSchema = z.discriminatedUnion('action', [
       .min(1, 'الرسالة مطلوبة')
       .max(2000, 'يجب ألا تتجاوز الرسالة 2000 حرف'),
     sessionId: z.string().optional(),
-    date: z
-      .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/)
-      .optional(),
+    date: z.string().refine(isValidCalendarDate).optional(),
   }),
   z.object({
     action: z.literal('book_slot'),
@@ -77,7 +75,6 @@ export async function POST(req: Request) {
     }
 
     if (payload.action === 'book_slot') {
-      // 1. Rate limiting on slot booking
       const rateResponse = await limitHttpRequest(
         req,
         '/api/agent/chat:book_slot',
@@ -85,7 +82,6 @@ export async function POST(req: Request) {
       );
       if (rateResponse) return rateResponse;
 
-      // 2. Authentication check: book_slot requires an authenticated patient session
       const user = await currentUser();
       if (!user || user.role !== 'patient') {
         return NextResponse.json(
@@ -98,16 +94,17 @@ export async function POST(req: Request) {
         );
       }
 
-      const result = await bookAppointmentTool.execute({
-        doctorId: payload.doctorId,
-        start: payload.start,
-        patientName: payload.patientName,
-        phone: payload.phone,
-        visitType: payload.visitType,
-        notes: payload.notes,
-        patientId: user.id,
-        patientEmail: user.email,
-      });
+      const result = await bookAppointmentTool.execute(
+        {
+          doctorId: payload.doctorId,
+          start: payload.start,
+          patientName: payload.patientName,
+          phone: payload.phone,
+          visitType: payload.visitType,
+          notes: payload.notes,
+        },
+        { actor: user },
+      );
 
       const resObj =
         typeof result === 'object' && result !== null ? (result as Record<string, unknown>) : null;
@@ -116,7 +113,7 @@ export async function POST(req: Request) {
       const resError = typeof resObj?.error === 'string' ? resObj.error : undefined;
 
       const status = isSuccess
-        ? 200
+        ? 201
         : resCode === 'SLOT_CONFLICT'
           ? 409
           : resCode === 'FORBIDDEN'
@@ -145,7 +142,7 @@ export async function POST(req: Request) {
       { status: 400 },
     );
   } catch (error) {
-    console.error('[Agent API Error]:', error);
+    console.error('[Agent API Error]:', error instanceof Error ? error.name : 'UnknownError');
     return NextResponse.json(
       {
         success: false,

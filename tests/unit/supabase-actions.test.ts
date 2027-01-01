@@ -53,9 +53,34 @@ let mockInviteUserResult: {
 } = { data: { user: { id: 'new-user-id' } }, error: null };
 const mockInviteUserByEmail = vi.fn().mockImplementation(async () => mockInviteUserResult);
 
-function createTableBuilder(table: string) {
+interface MockQueryResult {
+  data: unknown;
+  error: { message?: string; code?: string } | null;
+  count?: number;
+}
+
+interface MockTableBuilder extends PromiseLike<MockQueryResult> {
+  hasCount: boolean;
+  select: ReturnType<typeof vi.fn>;
+  insert: ReturnType<typeof vi.fn>;
+  update: ReturnType<typeof vi.fn>;
+  upsert: ReturnType<typeof vi.fn>;
+  delete: ReturnType<typeof vi.fn>;
+  eq: ReturnType<typeof vi.fn>;
+  ilike: ReturnType<typeof vi.fn>;
+  in: ReturnType<typeof vi.fn>;
+  lt: ReturnType<typeof vi.fn>;
+  gt: ReturnType<typeof vi.fn>;
+  or: ReturnType<typeof vi.fn>;
+  order: ReturnType<typeof vi.fn>;
+  limit: ReturnType<typeof vi.fn>;
+  maybeSingle: ReturnType<typeof vi.fn>;
+  single: ReturnType<typeof vi.fn>;
+}
+
+function createTableBuilder(table: string): MockTableBuilder {
   let op = 'select';
-  const builder: any = {
+  const builder: MockTableBuilder = {
     hasCount: false,
     select: vi
       .fn()
@@ -83,6 +108,7 @@ function createTableBuilder(table: string) {
       return builder;
     }),
     eq: vi.fn().mockImplementation(() => builder),
+    ilike: vi.fn().mockImplementation(() => builder),
     in: vi.fn().mockImplementation(() => builder),
     lt: vi.fn().mockImplementation(() => builder),
     gt: vi.fn().mockImplementation(() => builder),
@@ -102,20 +128,20 @@ function createTableBuilder(table: string) {
       const err = mockTableErrors[`${table}.select`] ?? null;
       return Promise.resolve({ data: custom !== undefined ? custom : null, error: err });
     }),
-    then: (resolve: any) => {
+    then: (onfulfilled, onrejected) => {
       const custom = mockTableData[table];
       const err = mockTableErrors[`${table}.${op}`] ?? mockTableErrors[table] ?? null;
-      if (builder.hasCount) {
-        return Promise.resolve({
-          count: typeof custom === 'number' ? custom : 0,
-          data: [],
-          error: err,
-        }).then(resolve);
-      }
-      return Promise.resolve({
-        data: err ? null : Array.isArray(custom) ? custom : custom ? [custom] : [],
-        error: err,
-      }).then(resolve);
+      const result: MockQueryResult = builder.hasCount
+        ? {
+            count: typeof custom === 'number' ? custom : 0,
+            data: [],
+            error: err,
+          }
+        : {
+            data: err ? null : Array.isArray(custom) ? custom : custom ? [custom] : [],
+            error: err,
+          };
+      return Promise.resolve(result).then(onfulfilled, onrejected);
     },
   };
   return builder;
@@ -480,11 +506,17 @@ describe('Supabase Actions Service Security & Validation', () => {
       payment_status: 'unpaid',
     };
 
+    mockServerRpcResponses['mark_appointment_paid_cash'] = {
+      data: 'appt-1',
+      error: null,
+    };
+
     const res = await executeSupabaseAction(receptionistUser, 'payment', { id: 'appt-1' });
     expect(res.success).toBe(true);
     if (res.success) {
       expect(res.data).toEqual({ id: 'appt-1', payment: 'paid_cash' });
     }
+    expect(serverRpcCalls.some((c) => c.fn === 'mark_appointment_paid_cash')).toBe(true);
   });
 
   it('executes medical action successfully for doctor', async () => {
@@ -687,6 +719,10 @@ describe('Supabase Actions Service Security & Validation', () => {
   it('executes branch creation successfully by clinic owner', async () => {
     mockTableData['subscriptions'] = { tier: 'clinic_pro', max_clinics: 3 };
     mockTableData['cities'] = { id: 'city-1', name_ar: 'دمشق' };
+    mockServerRpcResponses['create_clinic_atomic'] = {
+      data: 'branch-new-1',
+      error: null,
+    };
 
     const res = await executeSupabaseAction(ownerUser, 'branch', {
       name: 'فرع المزرعة',
@@ -697,8 +733,9 @@ describe('Supabase Actions Service Security & Validation', () => {
 
     expect(res.success).toBe(true);
     if (res.success) {
-      expect(res.data).toHaveProperty('id');
+      expect(res.data).toHaveProperty('id', 'branch-new-1');
     }
+    expect(serverRpcCalls.some((c) => c.fn === 'create_clinic_atomic')).toBe(true);
   });
 
   it('executes doctorFee update successfully by clinic owner', async () => {

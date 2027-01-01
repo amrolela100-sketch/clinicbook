@@ -39,6 +39,7 @@ function createSimpleBuilder(table: string) {
     upsert: vi.fn().mockResolvedValue({ data: null, error: null }),
     delete: vi.fn().mockImplementation(() => builder),
     eq: vi.fn().mockImplementation(() => builder),
+    ilike: vi.fn().mockImplementation(() => builder),
     in: vi.fn().mockImplementation(() => builder),
     order: vi.fn().mockImplementation(() => builder),
     limit: vi.fn().mockImplementation(() => builder),
@@ -117,8 +118,8 @@ import { getClientIp } from '../../src/lib/rate-limit';
 import { middleware } from '../../src/middleware';
 import { fetchSupabaseAppData } from '../../src/lib/services/supabase-data-service';
 import { executeSupabaseAction } from '../../src/lib/services/supabase-actions-service';
-import getClinicSummaryTool from '../../agent/tools/get_clinic_summary';
-import handlePatientResponseTool from '../../agent/tools/handle_patient_response';
+import getClinicSummaryTool from '../../src/lib/agent/tools/get_clinic_summary';
+import handlePatientResponseTool from '../../src/lib/agent/tools/handle_patient_response';
 import { generateMetadata as generateDoctorMetadata } from '../../src/app/(public)/doctors/[doctorId]/page';
 import { generateMetadata as generateSearchMetadata } from '../../src/app/(public)/search/page';
 import { ensureSeed, all, get, put } from '../../src/lib/demo-db';
