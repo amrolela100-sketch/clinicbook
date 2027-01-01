@@ -45,7 +45,7 @@ export async function verifyHealth(
   ]);
 
   const result = await asService('SELECT public.healthcheck() AS healthcheck');
-  assert.deepEqual(result, [{ healthcheck: { ok: true, schema: '20261111000012' } }]);
+  assert.deepEqual(result, [{ healthcheck: { ok: true, schema: '20270101000002' } }]);
 
   const permissionDenied = (error: unknown) =>
     error instanceof Error && 'code' in error && error.code === '42501';
@@ -61,7 +61,7 @@ export async function verifyHealth(
     );
     await client.query('SET LOCAL ROLE service_role');
     const missingTable = await client.query('SELECT public.healthcheck() AS healthcheck');
-    assert.deepEqual(missingTable.rows, [{ healthcheck: { ok: false, schema: '20261111000012' } }]);
+    assert.deepEqual(missingTable.rows, [{ healthcheck: { ok: false, schema: '20270101000002' } }]);
   } finally {
     await client.query('ROLLBACK');
     client.release();

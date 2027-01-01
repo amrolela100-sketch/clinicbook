@@ -85,6 +85,10 @@ function createMockBuilder(table: string, isAdmin: boolean) {
       filters.push([col, val]);
       return builder;
     }),
+    ilike: vi.fn().mockImplementation((col: string, val: unknown) => {
+      filters.push([col, val]);
+      return builder;
+    }),
     in: vi.fn().mockImplementation(() => builder),
     lt: vi.fn().mockImplementation(() => builder),
     gt: vi.fn().mockImplementation(() => builder),
@@ -215,7 +219,7 @@ import { POST as retentionPOST } from '../../src/app/api/cron/retention/route';
 import { GET as dataGET } from '../../src/app/api/data/route';
 import { callAgentRouter } from '../../src/lib/services/agentrouter-client';
 import { processAgentMessage } from '../../src/lib/services/agent-service';
-import bookAppointmentTool from '../../agent/tools/book_appointment';
+import bookAppointmentTool from '../../src/lib/agent/tools/book_appointment';
 import {
   createSupabaseBooking,
   getSupabaseSlots,
@@ -1702,7 +1706,7 @@ describe('Security & Production Hardening Regression Suite', () => {
         path.resolve(__dirname, '../../src/app'),
         path.resolve(__dirname, '../../src/lib/services'),
         path.resolve(__dirname, '../../src/lib/auth'),
-        path.resolve(__dirname, '../../agent'),
+        path.resolve(__dirname, '../../src/lib/agent'),
       ];
       const staticImportPattern =
         /^\s*import\s+(?!type\b)[^;]*\bfrom\s+['"][^'"]*\/(?:demo-db|booking-service)['"]/m;

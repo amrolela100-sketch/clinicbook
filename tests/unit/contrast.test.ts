@@ -115,4 +115,14 @@ describe('WCAG contrast of the shipped stylesheet', () => {
     });
     expect(failures).toEqual([]);
   });
+
+  it('keeps highlighted plan and active onboarding step badges at or above 4.5:1', () => {
+    for (const selector of ['.popular-plan', '.onboarding-steps > div.active > span']) {
+      const decl = declarationsFor(selector);
+      const foreground = decl.get('color') ?? '';
+      const background = decl.get('background') ?? '';
+      const ratio = contrast(foreground, background);
+      expect(ratio, `${selector}: ${foreground} on ${background}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
 });

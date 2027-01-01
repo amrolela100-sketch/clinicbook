@@ -641,7 +641,7 @@ CREATE TABLE medical_records (
 * **TC-01 & TC-02:** شاشات التسجيل والتحقق من الحسابات: [`screenshots/showcase/05-multi-role-login.png`](screenshots/showcase/05-multi-role-login.png)
 * **TC-03 & TC-04:** واجهة تسجيل الدخول متعددة الأدوار (5 أدوار للمستخدمين): [`screenshots/showcase/05-multi-role-login.png`](screenshots/showcase/05-multi-role-login.png)
 * **TC-05 & TC-06 & TC-07:** اختيار فترات الطبيب وتأكيد الحجز ومنع التعارض الزمني: [`screenshots/showcase/03-doctor-profile-slots.png`](screenshots/showcase/03-doctor-profile-slots.png)
-* **TC-08:** بوابة المريض وقائمة مواعيده (سجل الزيارات والباركود والإلغاء): [`screenshots/showcase/06-patient-appointments.png`](screenshots/showcase/06-patient-appointments.png)
+* **TC-08:** بوابة المريض وقائمة مواعيده (سجل الزيارات ورقم المرجع والإلغاء): [`screenshots/showcase/06-patient-appointments.png`](screenshots/showcase/06-patient-appointments.png)
 * **TC-09:** محرك البحث الطبي والفلترة المتقدمة حسب التخصص والمدينة: [`screenshots/showcase/02-search-and-filters.png`](screenshots/showcase/02-search-and-filters.png)
 * **TC-10:** لوحة الاستقبال وإدارة طابور المراجعين وتسجيل الوصول اللحظي (Check-in): [`screenshots/showcase/08-reception-appointments.png`](screenshots/showcase/08-reception-appointments.png)
 * **TC-11:** العيادة السريرية الرقمية والوصفة الطبية الإلكترونية وتصدير السجل: [`screenshots/showcase/09-doctor-clinical-emr.png`](screenshots/showcase/09-doctor-clinical-emr.png)

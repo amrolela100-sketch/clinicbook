@@ -93,7 +93,7 @@ describe('GET /api/health', () => {
   it('reports healthy when the healthcheck RPC succeeds', async () => {
     productionMode();
     rpcResponseMock.mockResolvedValue({
-      data: { ok: true, schema: '20261111000012' },
+      data: { ok: true, schema: '20270101000002' },
       error: null,
     });
 
@@ -130,7 +130,7 @@ describe('GET /api/health', () => {
       error: {
         code: 'PGRST202',
         message: 'Could not find public.healthcheck in the schema cache: secret-dsn',
-        details: '20261111000012 is not deployed',
+        details: '20270101000002 is not deployed',
       },
     });
 
@@ -157,7 +157,7 @@ describe('GET /api/health', () => {
 
   it.each([
     ['null data', { data: null, error: null }],
-    ['missing ok flag', { data: { schema: '20261111000012' }, error: null }],
+    ['missing ok flag', { data: { schema: '20270101000002' }, error: null }],
     ['non-boolean ok flag', { data: { ok: 'true' }, error: null }],
     ['non-object payload', { data: 'ok', error: null }],
   ])('reports degraded for an invalid healthcheck payload (%s)', async (_label, response) => {
@@ -265,7 +265,7 @@ describe('GET /api/health', () => {
   it('applies the health rate limit before it touches the database', async () => {
     productionMode();
     rpcResponseMock.mockResolvedValue({
-      data: { ok: true, schema: '20261111000012' },
+      data: { ok: true, schema: '20270101000002' },
       error: null,
     });
     const request = healthRequest();

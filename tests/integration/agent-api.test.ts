@@ -49,7 +49,8 @@ describe('Integration: Agent Chat API Endpoint (/api/agent/chat)', () => {
     const json = await res.json();
     expect(json.success).toBe(true);
     expect(json.data.emergency).toBe(true);
-    expect(json.data.reply).toContain('997');
+    expect(json.data.reply).toContain('110');
+    expect(json.data.reply).not.toContain('997');
   });
 
   it('returns 400 error on invalid request payload', async () => {

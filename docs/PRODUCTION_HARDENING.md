@@ -254,15 +254,14 @@ The repository audit did not cover several advisories returned by `npm audit`:
 ## Workflow gates
 
 The audit #25 workflow (lint gate, coverage thresholds, dependency audit and
-the production build gate, plus a `production-hardening` branch trigger) is
-**active** in `.github/workflows/ci.yml`. It was confirmed on the remote branch:
-the published workflow contains every new gate. The earlier
-`docs/ci-hardening.patch` reference is superseded by the committed workflow and
-can be retired once the first CI run on the branch is observed.
+the production build gate) is **active** in `.github/workflows/ci.yml` with
+GitHub Actions pinned to commit SHAs. The `production-hardening` branch has been
+merged and removed from CI push triggers; `docs/ci-hardening.patch` has been
+retired.
 
-The gates now run for `main` and `production-hardening`. A green pipeline
-verifies the checks above; it does not verify Supabase Auth/Realtime, Upstash,
-database upgrades, backups or live patient safety.
+The gates now run for `main` and pull requests targeting `main`. A green
+pipeline verifies the checks above; it does not verify Supabase Auth/Realtime,
+Upstash, database upgrades, backups or live patient safety.
 
 ## Remaining release blockers
 

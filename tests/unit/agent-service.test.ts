@@ -21,7 +21,8 @@ describe('TDD: Agent Service Orchestrator (processAgentMessage)', () => {
       expect(result.data.emergency).toBe(true);
       expect(result.data.intent).toBe('emergency');
       expect(result.data.reply).toContain('طوارئ');
-      expect(result.data.reply).toContain('997');
+      expect(result.data.reply).toContain('110');
+      expect(result.data.reply).not.toContain('997');
     }
   });
 
@@ -99,10 +100,19 @@ describe('TDD: Agent Service Orchestrator (processAgentMessage)', () => {
   });
 
   it('handles clinic summary inquiries for staff copilot', async () => {
-    const result = await processAgentMessage({
-      message: 'أريد ملخص اليوم وإحصائيات العيادة',
-      date: '2026-10-18',
-    });
+    const result = await processAgentMessage(
+      {
+        message: 'أريد ملخص اليوم وإحصائيات العيادة',
+        date: '2026-10-18',
+      },
+      {
+        id: 'owner-1',
+        name: 'مالك المركز',
+        email: 'owner@clinic1.demo',
+        role: 'clinic_owner',
+        organizationId: 'org-1',
+      },
+    );
 
     expect(result.success).toBe(true);
     if (result.success) {

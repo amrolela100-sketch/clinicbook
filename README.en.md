@@ -114,10 +114,10 @@ A purpose-built clinical encounter workspace designed for treating doctors, prio
   </a>
 </p>
 
-- **Clinical Encounter Documentation:** Structured SOAP notes capturing chief complaint, patient history, physical examination, and diagnoses.
-- **Standardized Digital Prescriptions:** Structured medication entries with dosage, frequency, course duration, and pharmacist guidance.
-- **Print-Ready Medical Format:** Clean browser-to-print prescription template with clinic branding and unique verification barcodes.
-- **Strict Clinical Isolation:** Medical diagnosis records are strictly isolated; clinic owners and receptionists are programmatically blocked from viewing patient clinical data.
+- **Clinical Encounter Documentation:** Structured clinical fields capturing chief complaint, diagnosis, doctor notes, and optional follow-up date.
+- **Standardized Digital Prescriptions:** Structured medication entries with dosage, frequency, and course duration.
+- **Print-Ready Medical Format:** A4 print-ready prescription template displaying doctor license number, clinic name, and phone number.
+- **Strict Clinical Isolation:** Medical diagnosis records are strictly isolated; receptionists and non-treating clinic owners are programmatically blocked from viewing patient clinical data.
 
 ---
 
@@ -133,7 +133,7 @@ A flexible calendar utility allowing practitioners and clinics to configure cons
 
 - **Shift Definition:** Configure daily start and end working hours, break periods, and custom consultation slot durations.
 - **Scheduled Rest Periods:** Block lunch and break intervals from appearing in patient booking slots.
-- **Emergency Absence & Leave:** Log ad-hoc leaves or emergency closures with automated conflict resolution.
+- **Emergency Absence & Leave:** Log ad-hoc leaves or closures and alert staff about affected appointments.
 
 ---
 
@@ -148,8 +148,8 @@ Designed specifically for front-desk receptionists to manage patient queues and 
 </p>
 
 - **One-Click Check-In:** Instantly transitions appointment states upon patient arrival to alert the attending physician inside the clinic.
-- **In-Person Cash Collection:** Directly logs patient payments and issues verification receipts.
-- **Walk-In Scheduling:** Quickly schedules emergency and walk-in arrivals into available gap intervals.
+- **In-Person Cash Collection:** Atomically marks appointments as paid in cash (USD) via a guarded database RPC.
+- **Walk-In Scheduling:** Quickly schedules walk-in arrivals into available gap intervals.
 
 ---
 
@@ -163,7 +163,7 @@ An embedded clinical triage assistant built on AgentRouter, providing conversati
   </a>
 </p>
 
-- **Symptom Triage Analysis:** Evaluates patient-reported symptoms, flags red-flag emergencies, and assesses clinical urgency.
+- **Symptom Triage Analysis:** Evaluates patient-reported symptoms, flags red-flag emergencies (Syria emergency number `110`), and assesses clinical urgency.
 - **Specialty Routing:** Directs users to verified specialists with direct deep links to real doctor scheduling profiles.
 - **Ethical & Safety Guardrails:** Clear clinical disclaimers reinforcing that AI guidance is strictly educational and does not replace in-person consultation.
 
@@ -179,8 +179,8 @@ A responsive patient self-service portal for managing visits, reviewing prescrip
   </a>
 </p>
 
-- **Upcoming Visit Countdown:** Real-time countdowns, location directions, and verification codes for reception check-in.
-- **Automated Cancellation Policy:** Self-service cancellation permitted up to 2 hours prior to the slot; late cancellations are blocked to protect doctor schedule utilization.
+- **Upcoming Visit Countdown:** Real-time countdowns, clinic details, and unique appointment reference codes.
+- **Automated Cancellation Policy:** Self-service cancellation permitted prior to the clinic's configured window; late cancellations are blocked to protect doctor schedule utilization.
 - **Historical Treatment Archive:** Searchable archive of completed visits with printable prescriptions and verified patient review submissions.
 
 ---
@@ -291,13 +291,13 @@ ClinicBook employs a clean three-tier architecture separating declarative UI com
 
 Enforces the **Principle of Least Privilege** to maintain patient confidentiality and role isolation:
 
-| Role                 |   Role Key   |                   Appointments                    |     Clinical EMR & Diagnosis     |        Staff & Branch Mgmt        |     Financial Operations      |
-| :------------------- | :----------: | :-----------------------------------------------: | :------------------------------: | :-------------------------------: | :---------------------------: |
-| **Clinic Owner**     |   `owner`    |            View/confirm clinic visits             |           🚫 Forbidden           | Add/edit staff, allocate branches |    Manage tier & invoices     |
-| **Attending Doctor** |   `doctor`   |             Manage assigned schedule              |   ✅ Full create/edit EMR & Rx   |           🚫 Forbidden            |   View personal fee totals    |
-| **Receptionist**     | `reception`  |            Book, confirm, and check in            |           🚫 Forbidden           |           🚫 Forbidden            | Collect cash & issue receipts |
-| **Patient**          |  `patient`   |           Book, view, and cancel visits           |     ✅ View own visits & Rx      |           🚫 Forbidden            |  View personal visit charges  |
-| **Super Admin**      | `superadmin` | 🚫 Forbidden from tenant visits (Governance only) | 🚫 Forbidden (RBAC/RLS Isolated) |   Approve clinic registrations    |    Manual tier activations    |
+| Role                 |   Role Key   |                   Appointments                    |     Clinical EMR & Diagnosis     |        Staff & Branch Mgmt        |    Financial Operations     |
+| :------------------- | :----------: | :-----------------------------------------------: | :------------------------------: | :-------------------------------: | :-------------------------: |
+| **Clinic Owner**     |   `owner`    |            View/confirm clinic visits             |           🚫 Forbidden           | Add/edit staff, allocate branches |   Manage tier & invoices    |
+| **Attending Doctor** |   `doctor`   |             Manage assigned schedule              |   ✅ Full create/edit EMR & Rx   |           🚫 Forbidden            |  View personal fee totals   |
+| **Receptionist**     | `reception`  |            Book, confirm, and check in            |           🚫 Forbidden           |           🚫 Forbidden            |  Record cash payment (USD)  |
+| **Patient**          |  `patient`   |           Book, view, and cancel visits           |     ✅ View own visits & Rx      |           🚫 Forbidden            | View personal visit charges |
+| **Super Admin**      | `superadmin` | 🚫 Forbidden from tenant visits (Governance only) | 🚫 Forbidden (RBAC/RLS Isolated) |   Approve clinic registrations    |   Manual tier activations   |
 
 ---
 
@@ -305,8 +305,8 @@ Enforces the **Principle of Least Privilege** to maintain patient confidentialit
 
 ### Prerequisites
 
-- **Node.js**: Version 20.19.0 or higher.
-- **npm**: Version 10 or higher.
+- **Node.js**: Version 22.12.0 or higher (`^22.12.0`).
+- **npm**: Version 10 or higher (on npm 12+, `allowScripts` may block `better-sqlite3` install scripts for local demo mode).
 
 > ⚠️ **Deployment Constraints**:
 >
@@ -318,6 +318,9 @@ Enforces the **Principle of Least Privilege** to maintain patient confidentialit
 ```bash
 # 1. Install dependencies with exact lockfile guarantees
 npm ci
+
+# Note for npm 12+ users: if better-sqlite3 prebuild was skipped in demo mode:
+# (cd node_modules/better-sqlite3 && npm exec -- prebuild-install -r node)
 
 # 2. Configure local environment variables
 cp .env.example .env.local
@@ -336,7 +339,7 @@ Navigate to `http://localhost:3000` in your browser.
 Explore all five system personas instantly without manual account registration via `/login`:
 
 1. **Clinic Owner:** Inspect the operational dashboard, manage clinic branches, and view analytics.
-2. **Attending Doctor:** Review today's queue, author SOAP clinical notes, and print medical prescriptions.
+2. **Attending Doctor:** Review today's queue, document clinical encounter fields and diagnoses, and print medical prescriptions.
 3. **Receptionist:** Check in arriving patients and record cash fee collections.
 4. **Patient:** Search available specialists, reserve a slot, and test real-time cancellation deadlines.
 5. **Super Admin:** Review incoming clinic verification requests and inspect the system audit trail.
