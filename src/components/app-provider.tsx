@@ -89,8 +89,12 @@ interface AppContext {
     destination?: string,
   ) => Promise<boolean>;
   logout: () => Promise<void>;
+  loginError: string | null;
+  clearLoginError: () => void;
   signupError: { code?: string; message?: string } | null;
   clearSignupError: () => void;
+  signupConfirmation: string | null;
+  clearSignupConfirmation: () => void;
   requestPasswordReset: (email: string) => Promise<boolean>;
   setNewPassword: (password: string) => Promise<boolean>;
 }
@@ -195,10 +199,17 @@ export function AppProvider({
       return false;
     }
   };
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const clearLoginError = useCallback(() => setLoginError(null), []);
+  const [signupError, setSignupError] = useState<{ code?: string; message?: string } | null>(null);
+  const clearSignupError = useCallback(() => setSignupError(null), []);
+  const [signupConfirmation, setSignupConfirmation] = useState<string | null>(null);
+  const clearSignupConfirmation = useCallback(() => setSignupConfirmation(null), []);
   const login = async (
     roleOrCredentials: string | { email: string; password: string },
     destination?: string,
   ) => {
+    setLoginError(null);
     try {
       const payload =
         typeof roleOrCredentials === 'string'
@@ -212,7 +223,7 @@ export function AppProvider({
       });
       const j = await r.json();
       if (!j.success) {
-        toast(j.error ?? 'تعذر تسجيل الدخول.', true);
+        setLoginError(j.error ?? 'تعذر تسجيل الدخول.');
         return false;
       }
       const userRole = j.data?.role;
@@ -244,7 +255,7 @@ export function AppProvider({
             : '/workspace/dashboard');
       return true;
     } catch {
-      toast('تعذر تسجيل الدخول. تحقق من الاتصال.', true);
+      setLoginError('تعذر تسجيل الدخول. تحقق من الاتصال.');
       return false;
     }
   };
@@ -258,6 +269,8 @@ export function AppProvider({
     },
     destination?: string,
   ) => {
+    setSignupError(null);
+    setSignupConfirmation(null);
     try {
       const r = await fetch('/api/session', {
         method: 'POST',
@@ -266,14 +279,13 @@ export function AppProvider({
       });
       const j = await r.json();
       if (j.needsConfirmation) {
-        toast(j.error ?? 'تم إرسال رابط التأكيد إلى بريدك الإلكتروني.');
+        setSignupConfirmation(j.error ?? 'تم إرسال رابط التأكيد إلى بريدك الإلكتروني.');
         return true;
       }
       if (!j.success) {
         // Kept on screen, not only in a toast: a message the person has to act on
         // should not disappear before they have read it.
         setSignupError({ code: j.code, message: j.error ?? 'تعذر إنشاء الحساب.' });
-        toast(j.error ?? 'تعذر إنشاء الحساب.', true);
         return false;
       }
       toast('تم إنشاء الحساب بنجاح! أهلاً بك.');
@@ -308,12 +320,10 @@ export function AppProvider({
         (userRole === 'clinic_owner' ? '/register-clinic?onboarding=1' : '/my-appointments');
       return true;
     } catch {
-      toast('تعذر إنشاء الحساب. حاول مجدداً.', true);
+      setSignupError({ message: 'تعذر إنشاء الحساب. حاول مجدداً.' });
       return false;
     }
   };
-  const [signupError, setSignupError] = useState<{ code?: string; message?: string } | null>(null);
-  const clearSignupError = () => setSignupError(null);
   const requestPasswordReset = async (email: string) => {
     try {
       const r = await fetch('/api/session', {
@@ -377,8 +387,12 @@ export function AppProvider({
           logout,
           requestPasswordReset,
           setNewPassword,
+          loginError,
+          clearLoginError,
           signupError,
           clearSignupError,
+          signupConfirmation,
+          clearSignupConfirmation,
         }}
       >
         {/* Server HTML may be visible before its client event handlers are ready. */}

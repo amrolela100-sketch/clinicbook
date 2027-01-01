@@ -56,6 +56,8 @@ const AdminPage = dynamic(() => import('./management-pages').then((m) => m.Admin
 
 export function ClinicApp({ route, demoMode = false }: { route: string; demoMode?: boolean }) {
   const { data, loading, error, refresh } = useApp();
+  if (route === '/login') return <Login demoMode={demoMode} />;
+  if (route === '/reset-password') return <ResetPassword />;
   if (loading && !data) return <Loading />;
   if (error && !data)
     return (
@@ -64,7 +66,6 @@ export function ClinicApp({ route, demoMode = false }: { route: string; demoMode
       </div>
     );
   let page;
-  if (route === '/login') return <Login demoMode={demoMode} />;
   if (route === '/admin') return <AdminPage />;
   if (route.startsWith('/workspace')) {
     switch (route) {
@@ -113,7 +114,6 @@ export function ClinicApp({ route, demoMode = false }: { route: string; demoMode
   else if (route === '/register-clinic') page = <Onboarding />;
   else if (route === '/my-appointments') page = <MyAppointments />;
   else if (route === '/account') page = <AccountPage />;
-  else if (route === '/reset-password') page = <ResetPassword />;
   else page = <DoctorPage key={route} id={route.split('/').pop() ?? ''} />;
   return <PublicShell>{page}</PublicShell>;
 }
