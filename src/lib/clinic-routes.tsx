@@ -87,7 +87,7 @@ const resolvePublicDoctor = cache(async (doctorId: string): Promise<PublicDoctor
 export async function metadataForClinicRoute(route: string): Promise<Metadata> {
   if (route === '/search') {
     return {
-      title: 'ابحث عن طبيب واحجز موعدك فوراً | ClinicBook',
+      title: 'ابحث عن طبيب واحجز موعدك فوراً',
       description:
         'استكشف نخبة الأطباء والمراكز الطبية المعتمدة حسب التخصص والمدينة والحي واحجز موعدك المؤكد مباشرة.',
       openGraph: {
@@ -101,7 +101,7 @@ export async function metadataForClinicRoute(route: string): Promise<Metadata> {
 
   if (route === '/register-clinic') {
     return {
-      title: 'سجّل عيادتك أو مركزك الطبي | ClinicBook SaaS',
+      title: 'سجّل عيادتك أو مركزك الطبي',
       description:
         'انضم إلى منظومة كلينك بوك السحابية لإدارة المواعيد، طابور الاستقبال، والسجل الطبي الإلكتروني.',
     };
@@ -109,7 +109,7 @@ export async function metadataForClinicRoute(route: string): Promise<Metadata> {
 
   if (route === '/reset-password') {
     return {
-      title: 'كلمة مرور جديدة | ClinicBook',
+      title: 'كلمة مرور جديدة',
       description: 'عيّن كلمة مرور جديدة لحسابك في كلينك بوك.',
       robots: { index: false, follow: false },
     };
@@ -117,14 +117,14 @@ export async function metadataForClinicRoute(route: string): Promise<Metadata> {
 
   if (route === '/account') {
     return {
-      title: 'حسابي | ClinicBook',
+      title: 'حسابي',
       description: 'بيانات حسابك في كلينك بوك.',
     };
   }
 
   if (route === '/login') {
     return {
-      title: 'تسجيل الدخول | ClinicBook',
+      title: 'تسجيل الدخول',
       description: 'بوابة الدخول الموحدة للمرضى والأطباء وإدارات المراكز الطبية.',
     };
   }

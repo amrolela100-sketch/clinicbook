@@ -25,12 +25,80 @@ import { Button } from './ui/button';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
+function resolveRedirectNotice(nextPath: string | undefined): string | null {
+  if (!nextPath) return null;
+  if (nextPath.startsWith('/admin'))
+    return 'سجّل الدخول بحساب مدير المنصة للمتابعة إلى لوحة الإدارة.';
+  if (nextPath.startsWith('/workspace')) return 'سجّل الدخول للمتابعة إلى مساحة عمل العيادة.';
+  if (nextPath.startsWith('/my-appointments')) return 'سجّل الدخول لعرض مواعيدك وإدارتها.';
+  if (nextPath.startsWith('/account')) return 'سجّل الدخول لعرض بيانات حسابك.';
+  return null;
+}
+
+function AuthLayout({
+  backHref,
+  backLabel,
+  children,
+}: {
+  backHref: string;
+  backLabel: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="auth-layout">
+      <div className="auth-form-side">
+        <Link className="auth-back" href={backHref}>
+          <ArrowRight size={17} />
+          {backLabel}
+        </Link>
+        <div className="auth-form-wrap auth-box">
+          <Logo />
+          {children}
+        </div>
+      </div>
+      <div className="auth-art-side" aria-hidden="true">
+        <Image
+          src="/images/care-editorial.jpg"
+          alt=""
+          width={500}
+          height={516}
+          sizes="(max-width: 900px) 0px, 50vw"
+        />
+        <div className="auth-art-overlay">
+          <span>أكثر من مجرد موعد.</span>
+          <h2>
+            تفاصيل أقل.
+            <br />
+            وقت أكثر للرعاية.
+          </h2>
+          <p>
+            مساحة تجمع الطبيب والمريض،
+            <br />
+            وتترك للاهتمام الإنساني المساحة الأكبر.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Login({ demoMode = false }: { demoMode?: boolean }) {
-  const { login, signup, requestPasswordReset, signupError, clearSignupError } = useApp();
+  const {
+    login,
+    signup,
+    requestPasswordReset,
+    loginError,
+    clearLoginError,
+    signupError,
+    clearSignupError,
+    signupConfirmation,
+    clearSignupConfirmation,
+  } = useApp();
   const [mode, setMode] = useState<'signin' | 'signup' | 'reset'>('signin');
   const [busy, setBusy] = useState(false);
   const [demoBusy, setDemoBusy] = useState('');
   const [nextParam, setNextParam] = useState<string | undefined>(undefined);
+  const [callbackError, setCallbackError] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -38,6 +106,11 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
       const raw = p.get('next');
       if (raw && raw.startsWith('/') && !raw.startsWith('//') && !raw.includes('\\')) {
         setNextParam(raw);
+      }
+      if (p.get('error') === 'auth') {
+        setCallbackError(
+          'تعذر إتمام التحقق من الرابط أو انتهت صلاحيته. سجّل الدخول أو اطلب رابطاً جديداً.',
+        );
       }
     }
   }, []);
@@ -75,6 +148,17 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
     clinicName?: string;
   }>({});
 
+  function switchMode(nextMode: 'signin' | 'signup' | 'reset') {
+    setMode(nextMode);
+    setSignInErrors({});
+    setSignUpErrors({});
+    setResetError('');
+    setCallbackError(null);
+    clearLoginError();
+    clearSignupError();
+    clearSignupConfirmation();
+  }
+
   // A clinic owner arriving from a "register your clinic" call to action starts
   // on the clinic sign-up form instead of the sign-in tab.
   useEffect(() => {
@@ -93,6 +177,7 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
     if (!signInPassword) errors.password = 'أدخل كلمة المرور.';
     setSignInErrors(errors);
     if (errors.email || errors.password) return;
+    setCallbackError(null);
     setBusy(true);
     try {
       await login({ email: signInEmail.trim(), password: signInPassword }, nextParam);
@@ -166,244 +251,283 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
     }
   }
 
+  const redirectNotice = mode === 'signin' ? resolveRedirectNotice(nextParam) : null;
+
   return (
-    <div className="auth-layout">
-      <div className="auth-form-side">
-        <Link className="auth-back" href="/">
-          <ArrowRight size={17} />
-          العودة للرئيسية
-        </Link>
-        <div className="auth-form-wrap auth-box">
-          <Logo />
+    <AuthLayout backHref="/" backLabel="العودة للرئيسية">
+      {mode !== 'reset' && (
+        <div className="auth-tab-group" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'signin'}
+            className={`auth-tab-btn ${mode === 'signin' ? 'active' : ''}`}
+            onClick={() => switchMode('signin')}
+          >
+            تسجيل الدخول
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'signup'}
+            className={`auth-tab-btn ${mode === 'signup' ? 'active' : ''}`}
+            onClick={() => switchMode('signup')}
+          >
+            حساب جديد
+          </button>
+        </div>
+      )}
 
-          <div className="auth-tab-group" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'signin'}
-              className={`auth-tab-btn ${mode === 'signin' ? 'active' : ''}`}
-              onClick={() => setMode('signin')}
-            >
-              تسجيل الدخول
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'signup'}
-              className={`auth-tab-btn ${mode === 'signup' ? 'active' : ''}`}
-              onClick={() => setMode('signup')}
-            >
-              حساب جديد
-            </button>
-          </div>
+      {callbackError && (
+        <div className="auth-alert" role="alert">
+          <p>{callbackError}</p>
+        </div>
+      )}
 
-          {mode === 'reset' ? (
-            <>
-              <span className="eyebrow">استعادة الوصول</span>
-              <h1>
-                نرجعك
-                <br />
-                إلى حسابك.
-              </h1>
-              <p>أدخل بريدك الإلكتروني ونرسل لك رابطًا لتعيين كلمة مرور جديدة.</p>
+      {redirectNotice && !callbackError && (
+        <div className="auth-notice" role="status">
+          <p>{redirectNotice}</p>
+        </div>
+      )}
 
-              {resetSent ? (
-                <div className="notice" role="status">
-                  <p>
-                    إذا كان هذا البريد مسجلًا، وصلك رابط لإعادة تعيين كلمة المرور. افتح الرابط من
-                    بريدك، ثم عيّن كلمة مرور جديدة.
-                  </p>
+      {mode === 'reset' ? (
+        <>
+          <span className="eyebrow">استعادة الوصول</span>
+          <h1>
+            نرجعك
+            <br />
+            إلى حسابك.
+          </h1>
+          <p>أدخل بريدك الإلكتروني ونرسل لك رابطًا لتعيين كلمة مرور جديدة.</p>
+
+          {resetSent ? (
+            <div className="auth-confirmation" role="status">
+              <Check size={20} />
+              <p>
+                إذا كان هذا البريد مسجلًا، وصلك رابط لإعادة تعيين كلمة المرور. افتح الرابط من بريدك،
+                ثم عيّن كلمة مرور جديدة.
+              </p>
+            </div>
+          ) : (
+            <form onSubmit={handleResetRequest} noValidate>
+              <Field label="البريد الإلكتروني">
+                <div className="input-icon" dir="ltr">
+                  <Mail size={18} />
+                  <input
+                    id="reset-email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    value={resetEmail}
+                    onChange={(e) => {
+                      setResetEmail(e.target.value);
+                      if (resetError) setResetError('');
+                    }}
+                    placeholder="you@example.com"
+                    dir="ltr"
+                    aria-invalid={Boolean(resetError)}
+                    aria-describedby={resetError ? 'reset-email-error' : undefined}
+                  />
                 </div>
-              ) : (
-                <form onSubmit={handleResetRequest} noValidate>
-                  <Field label="البريد الإلكتروني">
-                    <div className="input-icon" dir="ltr">
-                      <Mail size={18} />
-                      <input
-                        id="reset-email"
-                        type="email"
-                        required
-                        value={resetEmail}
-                        onChange={(e) => {
-                          setResetEmail(e.target.value);
-                          if (resetError) setResetError('');
-                        }}
-                        placeholder="you@example.com"
-                        dir="ltr"
-                        aria-invalid={Boolean(resetError)}
-                        aria-describedby={resetError ? 'reset-email-error' : undefined}
-                      />
-                    </div>
-                    {resetError && (
-                      <small className="field-error" id="reset-email-error" role="alert">
-                        {resetError}
-                      </small>
-                    )}
-                  </Field>
-                  <Button className="full-width" variant="default" type="submit" disabled={busy}>
-                    {busy ? <LoaderCircle className="spin" size={17} /> : <Mail size={17} />}
-                    {busy ? 'جارٍ الإرسال...' : 'أرسل رابط الاستعادة'}
-                  </Button>
-                </form>
+                {resetError && (
+                  <small className="field-error" id="reset-email-error" role="alert">
+                    {resetError}
+                  </small>
+                )}
+              </Field>
+              <Button className="full-width" variant="default" type="submit" disabled={busy}>
+                {busy ? <LoaderCircle className="spin" size={17} /> : <Mail size={17} />}
+                {busy ? 'جارٍ الإرسال...' : 'أرسل رابط الاستعادة'}
+              </Button>
+            </form>
+          )}
+
+          <button
+            type="button"
+            className="text-link auth-secondary-action"
+            onClick={() => switchMode('signin')}
+          >
+            العودة إلى تسجيل الدخول
+          </button>
+        </>
+      ) : mode === 'signin' ? (
+        <>
+          <span className="eyebrow">سعداء بعودتك</span>
+          <h1>
+            مكانك هنا.
+            <br />
+            ورعايتك تبدأ من هنا.
+          </h1>
+          <p>سجّل الدخول إلى حسابك أو استكشف مساحات العمل.</p>
+
+          {loginError && (
+            <div className="auth-alert" role="alert">
+              <p>{loginError}</p>
+            </div>
+          )}
+
+          <form onSubmit={handleSignIn} noValidate>
+            <Field label="البريد الإلكتروني">
+              <div className="input-icon" dir="ltr">
+                <Mail size={18} />
+                <input
+                  id="signin-email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={signInEmail}
+                  onChange={(e) => {
+                    setSignInEmail(e.target.value);
+                    if (signInErrors.email)
+                      setSignInErrors((prev) => ({ ...prev, email: undefined }));
+                  }}
+                  placeholder="you@example.com"
+                  dir="ltr"
+                  aria-invalid={Boolean(signInErrors.email)}
+                  aria-describedby={signInErrors.email ? 'signin-email-error' : undefined}
+                />
+              </div>
+              {signInErrors.email && (
+                <small className="field-error" id="signin-email-error" role="alert">
+                  {signInErrors.email}
+                </small>
               )}
-
-              <button type="button" className="text-link" onClick={() => setMode('signin')}>
-                العودة إلى تسجيل الدخول
-              </button>
-            </>
-          ) : mode === 'signin' ? (
-            <>
-              <span className="eyebrow">سعداء بعودتك</span>
-              <h1>
-                مكانك هنا.
-                <br />
-                ورعايتك تبدأ من هنا.
-              </h1>
-              <p>سجّل الدخول إلى حسابك أو استكشف مساحات العمل.</p>
-
-              <form onSubmit={handleSignIn} noValidate>
-                <Field label="البريد الإلكتروني">
-                  <div className="input-icon" dir="ltr">
-                    <Mail size={18} />
-                    <input
-                      id="signin-email"
-                      type="email"
-                      required
-                      value={signInEmail}
-                      onChange={(e) => {
-                        setSignInEmail(e.target.value);
-                        if (signInErrors.email)
-                          setSignInErrors((prev) => ({ ...prev, email: undefined }));
-                      }}
-                      placeholder="you@example.com"
-                      dir="ltr"
-                      aria-invalid={Boolean(signInErrors.email)}
-                      aria-describedby={signInErrors.email ? 'signin-email-error' : undefined}
-                    />
-                  </div>
-                  {signInErrors.email && (
-                    <small className="field-error" id="signin-email-error" role="alert">
-                      {signInErrors.email}
-                    </small>
-                  )}
-                </Field>
-                <Field label="كلمة المرور">
-                  <div className="input-icon" dir="ltr">
-                    <LockKeyhole size={18} />
-                    <input
-                      id="signin-password"
-                      type={showSignInPassword ? 'text' : 'password'}
-                      required
-                      value={signInPassword}
-                      onChange={(e) => {
-                        setSignInPassword(e.target.value);
-                        if (signInErrors.password)
-                          setSignInErrors((prev) => ({ ...prev, password: undefined }));
-                      }}
-                      placeholder="••••••••"
-                      dir="ltr"
-                      aria-invalid={Boolean(signInErrors.password)}
-                      aria-describedby={signInErrors.password ? 'signin-password-error' : undefined}
-                    />
-                    <button
-                      type="button"
-                      className="input-end-action"
-                      onClick={() => setShowSignInPassword((v) => !v)}
-                      aria-label={showSignInPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
-                    >
-                      {showSignInPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                    </button>
-                  </div>
-                  {signInErrors.password && (
-                    <small className="field-error" id="signin-password-error" role="alert">
-                      {signInErrors.password}
-                    </small>
-                  )}
-                </Field>
-                <Button className="full-width" variant="default" type="submit" disabled={busy}>
-                  {busy ? <LoaderCircle className="spin" size={17} /> : <ArrowLeft size={17} />}
-                  {busy ? 'جارٍ تسجيل الدخول...' : 'تسجيل الدخول'}
-                </Button>
+            </Field>
+            <Field label="كلمة المرور">
+              <div className="input-icon" dir="ltr">
+                <LockKeyhole size={18} />
+                <input
+                  id="signin-password"
+                  type={showSignInPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  required
+                  value={signInPassword}
+                  onChange={(e) => {
+                    setSignInPassword(e.target.value);
+                    if (signInErrors.password)
+                      setSignInErrors((prev) => ({ ...prev, password: undefined }));
+                  }}
+                  placeholder="••••••••"
+                  dir="ltr"
+                  aria-invalid={Boolean(signInErrors.password)}
+                  aria-describedby={signInErrors.password ? 'signin-password-error' : undefined}
+                />
                 <button
                   type="button"
-                  className="text-link"
-                  onClick={() => {
-                    setResetEmail(signInEmail);
-                    setResetSent(false);
-                    setMode('reset');
-                  }}
+                  className="input-end-action"
+                  onClick={() => setShowSignInPassword((v) => !v)}
+                  aria-label={showSignInPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
                 >
-                  نسيت كلمة المرور؟
+                  {showSignInPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
-              </form>
-            </>
-          ) : (
-            <>
-              <span className="eyebrow">انضم إلى كلينك بوك</span>
-              <h1>
-                رعايتك الصحية،
-                <br />
-                تبدأ من حسابك.
-              </h1>
-              <p>
-                {signUpRole === 'clinic_owner'
-                  ? 'أنشئ حسابك، ثم نجهّز ملف المركز.'
-                  : signUpRole === 'solo_doctor'
-                    ? 'أنشئ حسابك، ثم نجهّز عيادتك الخاصة.'
-                    : 'أنشئ حسابك لإدارة مواعيدك وسجلاتك الطبية.'}
-              </p>
+              </div>
+              {signInErrors.password && (
+                <small className="field-error" id="signin-password-error" role="alert">
+                  {signInErrors.password}
+                </small>
+              )}
+            </Field>
+            <Button className="full-width" variant="default" type="submit" disabled={busy}>
+              {busy ? <LoaderCircle className="spin" size={17} /> : <ArrowLeft size={17} />}
+              {busy ? 'جارٍ تسجيل الدخول...' : 'تسجيل الدخول'}
+            </Button>
+            <button
+              type="button"
+              className="text-link auth-secondary-action"
+              onClick={() => {
+                setResetEmail(signInEmail);
+                setResetSent(false);
+                switchMode('reset');
+              }}
+            >
+              نسيت كلمة المرور؟
+            </button>
+          </form>
+        </>
+      ) : (
+        <>
+          <span className="eyebrow">انضم إلى كلينك بوك</span>
+          <h1>
+            رعايتك الصحية،
+            <br />
+            تبدأ من حسابك.
+          </h1>
+          <p>
+            {signUpRole === 'clinic_owner'
+              ? 'أنشئ حسابك، ثم نجهّز ملف المركز.'
+              : signUpRole === 'solo_doctor'
+                ? 'أنشئ حسابك، ثم نجهّز عيادتك الخاصة.'
+                : 'أنشئ حسابك لإدارة مواعيدك وسجلاتك الطبية.'}
+          </p>
 
-              <form onSubmit={handleSignUp} noValidate>
-                <div className="auth-role-grid" role="radiogroup" aria-label="نوع الحساب">
+          <form onSubmit={handleSignUp} noValidate>
+            <div className="auth-role-grid" role="radiogroup" aria-label="نوع الحساب">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={signUpRole === 'patient'}
+                className={signUpRole === 'patient' ? 'selected' : ''}
+                onClick={() => setSignUpRole('patient')}
+              >
+                <UserRound size={20} strokeWidth={1.6} />
+                <span>مريض</span>
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={signUpRole === 'clinic_owner'}
+                className={signUpRole === 'clinic_owner' ? 'selected' : ''}
+                onClick={() => setSignUpRole('clinic_owner')}
+              >
+                <Building2 size={20} strokeWidth={1.6} />
+                <span>عيادة أو مركز طبي</span>
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={signUpRole === 'solo_doctor'}
+                className={signUpRole === 'solo_doctor' ? 'selected' : ''}
+                onClick={() => setSignUpRole('solo_doctor')}
+              >
+                <Stethoscope size={20} strokeWidth={1.6} />
+                <span>طبيب بعيادة خاصة</span>
+              </button>
+            </div>
+            {signUpRole === 'clinic_owner' && (
+              <p className="muted auth-role-hint">
+                بعد إنشاء الحساب: بيانات المركز والطبيب الأول والترخيص، في ثلاث خطوات قصيرة.
+              </p>
+            )}
+            {signUpRole === 'solo_doctor' && (
+              <p className="muted auth-role-hint">
+                عيادتك الخاصة: نجهّز لك عيادة باسمك على الباقة الفردية، وتكون أنت طبيبها، فتستقبل
+                الحجوزات وتكتب سجلاتك بنفسك. وإن كنت تعمل في عيادة قائمة، فالعيادة تنشئ حسابك وتدعوك
+                إليه بالبريد.
+              </p>
+            )}
+            {signupConfirmation ? (
+              <div className="auth-confirmation" role="status">
+                <Check size={20} />
+                <div>
+                  <p>{signupConfirmation}</p>
                   <button
                     type="button"
-                    role="radio"
-                    aria-checked={signUpRole === 'patient'}
-                    className={signUpRole === 'patient' ? 'selected' : ''}
-                    onClick={() => setSignUpRole('patient')}
+                    className="text-link auth-secondary-action"
+                    onClick={() => switchMode('signin')}
                   >
-                    <UserRound size={20} strokeWidth={1.6} />
-                    <span>مريض</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={signUpRole === 'clinic_owner'}
-                    className={signUpRole === 'clinic_owner' ? 'selected' : ''}
-                    onClick={() => setSignUpRole('clinic_owner')}
-                  >
-                    <Building2 size={20} strokeWidth={1.6} />
-                    <span>عيادة أو مركز طبي</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={signUpRole === 'solo_doctor'}
-                    className={signUpRole === 'solo_doctor' ? 'selected' : ''}
-                    onClick={() => setSignUpRole('solo_doctor')}
-                  >
-                    <Stethoscope size={20} strokeWidth={1.6} />
-                    <span>طبيب بعيادة خاصة</span>
+                    العودة إلى تسجيل الدخول
                   </button>
                 </div>
-                {signUpRole === 'clinic_owner' && (
-                  <p className="muted auth-role-hint">
-                    بعد إنشاء الحساب: بيانات المركز والطبيب الأول والترخيص، في ثلاث خطوات قصيرة.
-                  </p>
-                )}
-                {signUpRole === 'solo_doctor' && (
-                  <p className="muted auth-role-hint">
-                    عيادتك الخاصة: نجهّز لك عيادة باسمك على الباقة الفردية، وتكون أنت طبيبها،
-                    فتستقبل الحجوزات وتكتب سجلاتك بنفسك. وإن كنت تعمل في عيادة قائمة، فالعيادة تنشئ
-                    حسابك وتدعوك إليه بالبريد.
-                  </p>
-                )}
+              </div>
+            ) : (
+              <>
                 <Field label="الاسم الكامل">
                   <div className="input-icon">
                     <UserRound size={18} />
                     <input
                       id="signup-name"
                       type="text"
+                      autoComplete="name"
                       required
                       value={fullName}
                       onChange={(e) => {
@@ -426,9 +550,16 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
                   <div className="input-icon" dir="ltr">
                     <Phone size={18} />
                     <input
+                      id="signup-phone"
                       type="tel"
+                      autoComplete="tel"
+                      required={signUpRole !== 'patient'}
                       value={signUpPhone}
-                      onChange={(e) => setSignUpPhone(e.target.value)}
+                      onChange={(e) => {
+                        setSignUpPhone(e.target.value);
+                        if (signUpErrors.phone)
+                          setSignUpErrors((prev) => ({ ...prev, phone: undefined }));
+                      }}
                       placeholder="09xxxxxxxx"
                       dir="ltr"
                       aria-invalid={Boolean(signUpErrors.phone)}
@@ -448,6 +579,7 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
                       <input
                         id="signup-clinic"
                         type="text"
+                        autoComplete="organization"
                         required
                         value={signUpClinicName}
                         onChange={(e) => {
@@ -473,6 +605,7 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
                   <Field label="التخصص">
                     <select
                       id="signup-specialty"
+                      className="auth-select"
                       value={signUpSpecialty}
                       onChange={(e) => setSignUpSpecialty(e.target.value)}
                     >
@@ -490,6 +623,7 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
                     <input
                       id="signup-email"
                       type="email"
+                      autoComplete="email"
                       required
                       value={signUpEmail}
                       onChange={(e) => {
@@ -515,6 +649,7 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
                     <input
                       id="signup-password"
                       type={showSignUpPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
                       required
                       minLength={6}
                       value={signUpPassword}
@@ -549,6 +684,7 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
                     <input
                       id="signup-confirm-password"
                       type={showSignUpConfirmPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
                       required
                       minLength={6}
                       value={signUpConfirmPassword}
@@ -590,102 +726,73 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
                       : 'إنشاء حساب'}
                 </Button>
                 {signupError && (
-                  <div className="notice" role="alert" style={{ marginTop: 12 }}>
+                  <div className="auth-alert" role="alert" style={{ marginTop: 14 }}>
                     <p>{signupError.message}</p>
                     <button type="button" className="text-link" onClick={clearSignupError}>
                       إخفاء
                     </button>
                   </div>
                 )}
-              </form>
-            </>
-          )}
+              </>
+            )}
+          </form>
+        </>
+      )}
 
-          {mode === 'signin' && demoMode && (
-            <div className="demo-login-panel">
-              <div className="demo-login-heading">
-                <span className="live-dot" />
-                <strong>تسجيل الدخول السريع للأدوار</strong>
-                <span>الوصول المباشر للمنظومة</span>
-              </div>
-              <p>اختر حسابك المعتمد للانتقال المباشر إلى مساحة العمل الخاصة بك.</p>
-              <div className="demo-role-grid">
-                {[
-                  { role: 'clinic_owner', label: 'مدير المركز', icon: Building2 },
-                  { role: 'doctor', label: 'طبيب', icon: Stethoscope },
-                  { role: 'receptionist', label: 'الاستقبال', icon: UsersRound },
-                  { role: 'patient', label: 'مريض', icon: UserRound },
-                  { role: 'super_admin', label: 'مدير المنصة', icon: ShieldCheck },
-                ].map((r) => (
-                  <button
-                    key={r.role}
-                    type="button"
-                    disabled={busy || !!demoBusy}
-                    onClick={() => {
-                      setDemoBusy(r.role);
-                      login(r.role, nextParam).finally(() => setDemoBusy(''));
-                    }}
-                  >
-                    {demoBusy === r.role ? (
-                      <LoaderCircle className="spin" size={20} />
-                    ) : (
-                      <r.icon size={20} strokeWidth={1.6} />
-                    )}
-                    <span>{r.label}</span>
-                    <ArrowUpLeft size={14} />
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <p className="auth-bottom">
-            هل تدير عيادة أو مركزًا طبيًا؟{' '}
-            <Link
-              href="/login?mode=signup&role=clinic_owner"
-              onClick={(e) => {
-                e.preventDefault();
-                setMode('signup');
-                setSignUpRole('clinic_owner');
-              }}
-            >
-              ابدأ رحلتك معنا
-            </Link>
-          </p>
-        </div>
-      </div>
-      <div className="auth-art-side">
-        <Image
-          src="/images/care-editorial.jpg"
-          alt="رعاية طبية إنسانية متكاملة"
-          width={500}
-          height={516}
-          sizes="(max-width: 900px) 0px, 50vw"
-        />
-        <div className="auth-art-overlay">
-          <span>أكثر من مجرد موعد.</span>
-          <h2>
-            تفاصيل أقل.
-            <br />
-            وقت أكثر للرعاية.
-          </h2>
-          <p>
-            مساحة تجمع الطبيب والمريض،
-            <br />
-            وتترك للاهتمام الإنساني المساحة الأكبر.
-          </p>
-          <div className="auth-art-caption">
-            <span className="brandmark">
-              <i />
-              <i />
-              <i />
-              <i />
-            </span>
-            <span dir="ltr">clinicbook</span>
+      {mode === 'signin' && demoMode && (
+        <div className="demo-login-panel">
+          <div className="demo-login-heading">
+            <span className="live-dot" />
+            <strong>تسجيل الدخول السريع للأدوار</strong>
+            <span>الوصول المباشر للمنظومة</span>
+          </div>
+          <p>اختر حسابك المعتمد للانتقال المباشر إلى مساحة العمل الخاصة بك.</p>
+          <div className="demo-role-grid">
+            {[
+              { role: 'clinic_owner', label: 'مدير المركز', icon: Building2 },
+              { role: 'doctor', label: 'طبيب', icon: Stethoscope },
+              { role: 'receptionist', label: 'الاستقبال', icon: UsersRound },
+              { role: 'patient', label: 'مريض', icon: UserRound },
+              { role: 'super_admin', label: 'مدير المنصة', icon: ShieldCheck },
+            ].map((r) => (
+              <button
+                key={r.role}
+                type="button"
+                disabled={busy || !!demoBusy}
+                onClick={() => {
+                  setDemoBusy(r.role);
+                  login(r.role, nextParam).finally(() => setDemoBusy(''));
+                }}
+              >
+                {demoBusy === r.role ? (
+                  <LoaderCircle className="spin" size={20} />
+                ) : (
+                  <r.icon size={20} strokeWidth={1.6} />
+                )}
+                <span>{r.label}</span>
+                <ArrowUpLeft size={14} />
+              </button>
+            ))}
           </div>
         </div>
-      </div>
-    </div>
+      )}
+
+      {mode !== 'reset' && !(mode === 'signup' && signUpRole === 'clinic_owner') && (
+        <p className="auth-bottom">
+          هل تدير عيادة أو مركزًا طبيًا؟{' '}
+          <Link
+            href="/login?mode=signup&role=clinic_owner"
+            onClick={(e) => {
+              e.preventDefault();
+              switchMode('signup');
+              setSignUpRole('clinic_owner');
+            }}
+          >
+            ابدأ رحلتك معنا
+          </Link>
+        </p>
+      )}
+    </AuthLayout>
   );
 }
 const DEFAULT_SPECIALTIES = [
@@ -1121,88 +1228,101 @@ export function ResetPassword() {
   }
 
   return (
-    <div className="auth-layout">
-      <div className="auth-form-side">
-        <Link className="auth-back" href="/login">
-          <ArrowRight size={17} />
-          العودة لتسجيل الدخول
-        </Link>
-        <div className="auth-form-wrap auth-box">
-          <Logo />
-          <span className="eyebrow">كلمة مرور جديدة</span>
-          <h1>
-            اختر كلمة مرور
-            <br />
-            تعرفها وحدك.
-          </h1>
-          <p>بعد الحفظ تدخل مباشرة إلى حسابك.</p>
-          {linkState === 'opening' && <p className="muted">جارٍ التحقق من الرابط…</p>}
-          {linkState === 'invalid' && (
-            <p className="muted">
-              هذا الرابط لم يعد صالحاً.{' '}
-              <Link href="/login" className="text-link">
-                اطلب رابطاً جديداً
-              </Link>
-              .
-            </p>
-          )}
-          <form onSubmit={submit} noValidate>
-            <Field label="كلمة المرور الجديدة">
-              <div className="input-icon" dir="ltr">
-                <LockKeyhole size={18} />
-                <input
-                  id="new-password"
-                  type={show ? 'text' : 'password'}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  dir="ltr"
-                  aria-invalid={Boolean(error)}
-                />
-                <button
-                  type="button"
-                  className="input-end-action"
-                  onClick={() => setShow((v) => !v)}
-                  aria-label={show ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
-                >
-                  {show ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
-              </div>
-            </Field>
-            <Field label="تأكيد كلمة المرور">
-              <div className="input-icon" dir="ltr">
-                <LockKeyhole size={18} />
-                <input
-                  id="confirm-password"
-                  type={show ? 'text' : 'password'}
-                  required
-                  value={confirm}
-                  onChange={(e) => setConfirm(e.target.value)}
-                  placeholder="••••••••"
-                  dir="ltr"
-                  aria-invalid={Boolean(error)}
-                  aria-describedby={error ? 'reset-error' : undefined}
-                />
-              </div>
-            </Field>
-            {error && (
-              <small className="field-error" id="reset-error" role="alert">
-                {error}
-              </small>
-            )}
-            <Button
-              className="full-width"
-              variant="default"
-              type="submit"
-              disabled={busy || linkState === 'opening' || linkState === 'invalid'}
-            >
-              {busy ? <LoaderCircle className="spin" size={17} /> : <Check size={17} />}
-              {busy ? 'جارٍ الحفظ...' : 'حفظ كلمة المرور'}
-            </Button>
-          </form>
+    <AuthLayout backHref="/login" backLabel="العودة لتسجيل الدخول">
+      <span className="eyebrow">كلمة مرور جديدة</span>
+      <h1>
+        اختر كلمة مرور
+        <br />
+        تعرفها وحدك.
+      </h1>
+      <p>بعد الحفظ تدخل مباشرة إلى حسابك.</p>
+      {linkState === 'opening' && (
+        <div className="auth-notice" role="status">
+          <p>جارٍ التحقق من الرابط…</p>
         </div>
-      </div>
-    </div>
+      )}
+      {linkState === 'invalid' && (
+        <div className="auth-alert" role="alert">
+          <p>
+            هذا الرابط لم يعد صالحاً.{' '}
+            <Link href="/login" className="text-link">
+              اطلب رابطاً جديداً
+            </Link>
+            .
+          </p>
+        </div>
+      )}
+      <form onSubmit={submit} noValidate>
+        <Field label="كلمة المرور الجديدة">
+          <div className="input-icon" dir="ltr">
+            <LockKeyhole size={18} />
+            <input
+              id="new-password"
+              type={show ? 'text' : 'password'}
+              autoComplete="new-password"
+              required
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (error && linkState === 'ready') setError('');
+              }}
+              placeholder="••••••••"
+              dir="ltr"
+              aria-invalid={Boolean(error) && linkState === 'ready'}
+            />
+            <button
+              type="button"
+              className="input-end-action"
+              onClick={() => setShow((v) => !v)}
+              aria-label={show ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+            >
+              {show ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
+          </div>
+        </Field>
+        <Field label="تأكيد كلمة المرور">
+          <div className="input-icon" dir="ltr">
+            <LockKeyhole size={18} />
+            <input
+              id="confirm-password"
+              type={show ? 'text' : 'password'}
+              autoComplete="new-password"
+              required
+              value={confirm}
+              onChange={(e) => {
+                setConfirm(e.target.value);
+                if (error && linkState === 'ready') setError('');
+              }}
+              placeholder="••••••••"
+              dir="ltr"
+              aria-invalid={Boolean(error) && linkState === 'ready'}
+              aria-describedby={error ? 'reset-error' : undefined}
+            />
+            <button
+              type="button"
+              className="input-end-action"
+              onClick={() => setShow((v) => !v)}
+              aria-label={show ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+            >
+              {show ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
+          </div>
+        </Field>
+        {error && linkState !== 'invalid' && (
+          <small className="field-error" id="reset-error" role="alert">
+            {error}
+          </small>
+        )}
+        <Button
+          className="full-width"
+          variant="default"
+          type="submit"
+          disabled={busy || linkState === 'opening' || linkState === 'invalid'}
+        >
+          {busy ? <LoaderCircle className="spin" size={17} /> : <Check size={17} />}
+          {busy ? 'جارٍ الحفظ...' : 'حفظ كلمة المرور'}
+        </Button>
+      </form>
+    </AuthLayout>
   );
 }
