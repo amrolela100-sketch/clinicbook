@@ -65,7 +65,7 @@
   color: #5e764b;
 }
 .clinic-switcher small {
-  font-size: 9px;
+  font-size: 11px;
   display: block;
   color: #67725b;
   margin-top: 3px;
@@ -75,7 +75,7 @@
   width: 13px;
 }
 .sidebar-section-label {
-  font-size: 10px;
+  font-size: 12px;
   color: #69715f;
   margin: 0 15px 12px;
 }
@@ -119,7 +119,7 @@
   color: #5e764b;
 }
 .nav-count {
-  font-size: 10px;
+  font-size: 12px;
   padding: 0 5px;
   min-width: 19px;
   height: 19px;
@@ -159,7 +159,7 @@
   color: #62754f;
 }
 .upgrade-card p {
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.8;
   color: #67725b;
   margin-top: 7px;
@@ -172,7 +172,7 @@
   padding: 11px 0;
   margin-top: 12px;
   color: #647450;
-  font-size: 10px;
+  font-size: 12px;
 }
 .sidebar-bottom > .sidebar-link {
   font-size: 11px;
@@ -202,7 +202,7 @@
   color: #62754f;
 }
 .sidebar-user small {
-  font-size: 9px;
+  font-size: 11px;
   display: block;
   color: #68725b;
   margin-top: 3px;
@@ -261,13 +261,13 @@
   border-radius: 6px;
   padding: 7px 10px;
   min-height: 35px;
-  font-size: 10px;
+  font-size: 12px;
   color: #66725b;
 }
 .topbar-search kbd {
   margin-inline-start: auto;
   font-family: Inter, Arial;
-  font-size: 9px;
+  font-size: 11px;
   border: 1px solid #e7efdc;
   border-radius: 3px;
   background: white;
@@ -297,7 +297,7 @@
   width: 30px;
   height: 30px;
   border-radius: 9px;
-  font-size: 9px;
+  font-size: 11px;
 }
 .workspace-content {
   padding: 32px 35px 26px;
@@ -317,7 +317,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  font-size: 10px;
+  font-size: 12px;
   color: #67725a;
 }
 .demo-dot {
@@ -362,7 +362,7 @@
 }
 .welcome-eyebrow {
   display: block;
-  font-size: 9px;
+  font-size: 11px;
   color: #667357;
   margin-bottom: 4px;
 }
@@ -443,8 +443,8 @@
   color: #7e6d4d;
 }
 .violet {
-  background: #f4f0f8;
-  color: #766a80;
+  background: #eaf1ef;
+  color: #49615a;
 }
 .stat-middle {
   display: flex;
@@ -478,7 +478,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 9px;
+  font-size: 11px;
   color: #4f5a45;
   margin-top: 14px;
   white-space: nowrap;
@@ -503,10 +503,10 @@
 }
 .activity-card .card-heading p,
 .distribution-card .card-heading p {
-  font-size: 10px;
+  font-size: 12px;
 }
 .activity-card .segmented button {
-  font-size: 10px;
+  font-size: 12px;
   padding-inline: 10px;
 }
 .chart-summary {
@@ -528,14 +528,14 @@
   line-height: 1.4;
 }
 .chart-summary > div:first-child > span {
-  font-size: 10px;
+  font-size: 12px;
   color: #677259;
 }
 .chart-key {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 9px;
+  font-size: 11px;
   color: #647453;
 }
 .chart-key > i {
@@ -591,7 +591,7 @@
   color: #5d7746;
 }
 .donut-label > span {
-  font-size: 9px;
+  font-size: 11px;
   color: #677258;
 }
 .donut-legend {
@@ -604,7 +604,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 10px;
+  font-size: 12px;
   color: #657357;
 }
 .donut-legend i {
@@ -620,7 +620,7 @@
   color: #61754c;
 }
 .daily-card .card-heading p {
-  font-size: 10px;
+  font-size: 12px;
 }
 .daily-card .card-heading .text-link {
   font-size: 11px;
@@ -653,7 +653,7 @@
   background: #f2f7e9;
   border-radius: 4px;
   padding: 0 5px;
-  font-size: 9px;
+  font-size: 11px;
   color: #66725a;
 }
 .table-tabs button.selected > span {
@@ -676,7 +676,7 @@ th {
   border-bottom: 1px solid #edf2e2;
   padding: 12px 20px;
   color: #67725a;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 400;
   text-align: start;
 }
@@ -694,7 +694,7 @@ tbody tr:hover {
 }
 td > small {
   display: block;
-  font-size: 9px;
+  font-size: 11px;
   color: #67725b;
   margin-top: 3px;
 }
@@ -711,7 +711,7 @@ td > small {
 }
 .patient-cell small {
   display: block;
-  font-size: 9px;
+  font-size: 11px;
   color: #67725a;
   margin-top: 3px;
 }
@@ -719,7 +719,7 @@ td > small {
   width: 33px;
   height: 33px;
   border-radius: 9px;
-  font-size: 10px;
+  font-size: 12px;
 }
 .doctor-cell strong {
   display: block;
@@ -728,7 +728,7 @@ td > small {
 }
 .doctor-cell small {
   display: block;
-  font-size: 9px;
+  font-size: 11px;
   color: #66725b;
   margin-top: 4px;
 }
@@ -745,7 +745,7 @@ td > small {
   color: #5f764b;
 }
 .visit-type {
-  font-size: 10px;
+  font-size: 12px;
   color: #657358;
 }
 .row-menu {
@@ -758,7 +758,7 @@ td > small {
 }
 .daily-card table th {
   padding: 10px 13px;
-  font-size: 9px;
+  font-size: 11px;
 }
 .daily-card table td {
   padding: 12px 13px;
@@ -773,7 +773,7 @@ td > small {
   padding-inline-start: 0;
 }
 .daily-card .badge {
-  font-size: 9px;
+  font-size: 11px;
   padding: 4px 6px;
 }
 .daily-card .patient-cell strong {
@@ -786,13 +786,13 @@ td > small {
 .daily-card .patient-cell .avatar {
   width: 30px;
   height: 30px;
-  font-size: 9px;
+  font-size: 11px;
 }
 .daily-card .table-time {
   font-size: 11px;
 }
 .daily-card .visit-type {
-  font-size: 9px;
+  font-size: 11px;
 }
 .table-footer {
   padding: 14px 23px;
@@ -801,7 +801,7 @@ td > small {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  font-size: 9px;
+  font-size: 11px;
   color: #66725b;
 }
 .table-footer > a {
@@ -815,7 +815,7 @@ td > small {
   background: #f5f9ee;
   border-radius: 5px;
   padding: 4px 7px;
-  font-size: 9px;
+  font-size: 11px;
   color: #647456;
 }
 .team-doctor-row {
@@ -841,7 +841,7 @@ td > small {
 }
 .team-doctor-row small {
   display: block;
-  font-size: 9px;
+  font-size: 11px;
   color: #66725a;
   margin-top: 3px;
 }
@@ -875,7 +875,7 @@ td > small {
   align-items: center;
   gap: 7px;
   padding: 17px 22px;
-  font-size: 9px;
+  font-size: 11px;
   color: #667357;
 }
 .team-card-bottom > svg {
@@ -986,7 +986,7 @@ td > small {
 }
 .notification-row small {
   display: block;
-  font-size: 10px;
+  font-size: 12px;
   color: #647454;
   margin-top: 8px;
 }
@@ -1018,7 +1018,7 @@ td > small {
 }
 .role-switch-grid small {
   display: block;
-  font-size: 10px;
+  font-size: 12px;
   color: #667357;
   margin-top: 3px;
 }
@@ -1156,7 +1156,7 @@ td > small {
 }
 .list-toolbar > .muted {
   margin-inline-start: auto;
-  font-size: 10px;
+  font-size: 12px;
 }
 .appointment-page-stats {
   display: grid;
@@ -1372,7 +1372,7 @@ td > small {
   gap: 5px;
 }
 .medication-row .field > span {
-  font-size: 10px;
+  font-size: 12px;
 }
 .medication-row input {
   padding: 8px;
@@ -1571,7 +1571,7 @@ td > small {
 }
 .current-plan .eyebrow {
   margin-top: 20px;
-  font-size: 10px;
+  font-size: 12px;
   margin-bottom: 5px;
 }
 .current-plan h2 {
@@ -1660,10 +1660,10 @@ td > small {
   top: -13px;
   inset-inline-end: 20px;
   padding: 4px 10px;
-  background: #a1be84;
-  color: white;
+  background: #226650;
+  color: #ffffff;
   border-radius: 5px;
-  font-size: 10px;
+  font-size: 11px;
 }
 .plan-ar {
   font-size: 11px;
@@ -1734,7 +1734,7 @@ td > small {
   margin-bottom: 12px;
 }
 .report-stats .muted {
-  font-size: 10px;
+  font-size: 12px;
 }
 .reports-doctors {
   margin-top: 25px;

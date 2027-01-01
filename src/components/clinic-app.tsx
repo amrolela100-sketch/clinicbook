@@ -1,6 +1,6 @@
 'use client';
 import dynamic from 'next/dynamic';
-import { MotionConfig, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import { useApp } from './app-provider';
 import { Loading, ErrorBox } from './shared';
 import { PublicShell, Home, SearchPage, DoctorPage } from './public-pages';
@@ -93,21 +93,19 @@ export function ClinicApp({ route, demoMode = false }: { route: string; demoMode
         page = <SettingsPage />;
         break;
       default:
-        page = <MedicalPage key={route} id={route.split('/').pop()!} />;
+        page = <MedicalPage key={route} id={route.split('/').pop() ?? ''} />;
     }
     return (
-      <MotionConfig reducedMotion="user">
-        <WorkspaceShell route={route}>
-          <motion.div
-            key={route}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3 }}
-          >
-            {page}
-          </motion.div>
-        </WorkspaceShell>
-      </MotionConfig>
+      <WorkspaceShell route={route}>
+        <motion.div
+          key={route}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3 }}
+        >
+          {page}
+        </motion.div>
+      </WorkspaceShell>
     );
   }
   if (route === '/') page = <Home />;
@@ -116,10 +114,6 @@ export function ClinicApp({ route, demoMode = false }: { route: string; demoMode
   else if (route === '/my-appointments') page = <MyAppointments />;
   else if (route === '/account') page = <AccountPage />;
   else if (route === '/reset-password') page = <ResetPassword />;
-  else page = <DoctorPage key={route} id={route.split('/').pop()!} />;
-  return (
-    <MotionConfig reducedMotion="user">
-      <PublicShell>{page}</PublicShell>
-    </MotionConfig>
-  );
+  else page = <DoctorPage key={route} id={route.split('/').pop() ?? ''} />;
+  return <PublicShell>{page}</PublicShell>;
 }

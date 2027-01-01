@@ -4,6 +4,8 @@ import Image from 'next/image';
 import { Check, LoaderCircle, Inbox, AlertCircle, FileDown } from 'lucide-react';
 import { cloneElement, isValidElement, useId, type ReactNode } from 'react';
 import type { Status } from '@/lib/types';
+import { buildSafeCsv, sanitizeCsvFilename } from '@/lib/domain/csv';
+import { resolveDoctorImagePath } from '@/lib/domain/doctor-images';
 import { Button } from './ui/button';
 export function Logo({ light = false }: { light?: boolean }) {
   return (
@@ -16,7 +18,7 @@ export function Logo({ light = false }: { light?: boolean }) {
       </span>
       <span dir="ltr">
         clinic<span>book</span>
-        <b>رعاية أقرب. حياة أفضل.</b>
+        <b dir="rtl">رعاية أقرب. حياة أفضل.</b>
       </span>
     </Link>
   );
@@ -107,16 +109,11 @@ export function Avatar({
   size?: 'sm' | 'md' | 'lg';
 }) {
   const sizePx = size === 'sm' ? 32 : size === 'lg' ? 112 : 44;
+  const resolvedSrc = resolveDoctorImagePath(image);
   return (
     <span className={`avatar avatar-${size}`} style={{ background: color }}>
-      {image ? (
-        <Image
-          src={`/images/${image}`}
-          alt={name}
-          width={sizePx}
-          height={sizePx}
-          sizes={`${sizePx}px`}
-        />
+      {resolvedSrc ? (
+        <Image src={resolvedSrc} alt={name} width={sizePx} height={sizePx} sizes={`${sizePx}px`} />
       ) : (
         name
           .split(' ')
@@ -242,26 +239,12 @@ export function DownloadCSV({
     <Button
       variant="outline"
       onClick={() => {
-        const csv =
-          '\ufeff' +
-          rows
-            .map((r) =>
-              r
-                .map(
-                  (c) =>
-                    '"' +
-                    String(c)
-                      .replace(/^[=+@-]/, "'")
-                      .replaceAll('"', '""') +
-                    '"',
-                )
-                .join(','),
-            )
-            .join('\r\n');
+        const [header = [], ...body] = rows;
+        const csv = buildSafeCsv(header.map(String), body);
         const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
         const a = document.createElement('a');
         a.href = url;
-        a.download = name + '.csv';
+        a.download = sanitizeCsvFilename(name, 'clinicbook.csv');
         a.click();
         URL.revokeObjectURL(url);
       }}

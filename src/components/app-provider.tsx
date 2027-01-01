@@ -8,7 +8,7 @@ import {
   useRef,
   type ReactNode,
 } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { CheckCircle2, AlertCircle, X } from 'lucide-react';
 import type { User, Doctor, Appointment, MedicalRecord, Shift } from '@/lib/types';
 import type { Organization } from '@/lib/services/booking-service';
@@ -108,15 +108,27 @@ export function AppProvider({
   const refreshAbort = useRef<AbortController | null>(null);
   const etag = useRef<string | null>(null);
   const bootstrapped = useRef(initialData !== null);
+  const toastTimers = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   const [hydrated, setHydrated] = useState(false);
   const [data, setData] = useState<AppData | null>(initialData),
     [loading, setLoading] = useState(initialData === null),
     [error, setError] = useState(''),
     [toasts, setToasts] = useState<{ id: number; message: string; error: boolean }[]>([]);
+  useEffect(() => {
+    const timers = toastTimers.current;
+    return () => {
+      for (const timer of timers) clearTimeout(timer);
+      timers.clear();
+    };
+  }, []);
   const toast = useCallback((message: string, error = false) => {
     const id = Date.now() + Math.random();
     setToasts((t) => [...t, { id, message, error }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 5000);
+    const timer = setTimeout(() => {
+      toastTimers.current.delete(timer);
+      setToasts((t) => t.filter((x) => x.id !== id));
+    }, 5000);
+    toastTimers.current.add(timer);
   }, []);
   const refresh = useCallback(async () => {
     const version = ++refreshVersion.current;
@@ -351,48 +363,51 @@ export function AppProvider({
     }
   };
   return (
-    <Ctx.Provider
-      value={{
-        data,
-        loading,
-        error,
-        refresh,
-        toast,
-        act,
-        login,
-        signup,
-        logout,
-        requestPasswordReset,
-        setNewPassword,
-        signupError,
-        clearSignupError,
-      }}
-    >
-      {/* Server HTML may be visible before its client event handlers are ready. */}
-      <span hidden data-app-ready={hydrated ? 'true' : 'false'} />
-      {children}
-      <div className="toast-stack" aria-live="polite">
-        <AnimatePresence>
-          {toasts.map((t) => (
-            <motion.div
-              key={t.id}
-              className={`toast ${t.error ? 'toast-error' : ''}`}
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, x: -20 }}
-            >
-              {t.error ? <AlertCircle size={21} /> : <CheckCircle2 size={21} />}
-              <span>{t.message}</span>
-              <button
-                aria-label="إغلاق التنبيه"
-                onClick={() => setToasts((s) => s.filter((x) => x.id !== t.id))}
+    <MotionConfig reducedMotion="user">
+      <Ctx.Provider
+        value={{
+          data,
+          loading,
+          error,
+          refresh,
+          toast,
+          act,
+          login,
+          signup,
+          logout,
+          requestPasswordReset,
+          setNewPassword,
+          signupError,
+          clearSignupError,
+        }}
+      >
+        {/* Server HTML may be visible before its client event handlers are ready. */}
+        <span hidden data-app-ready={hydrated ? 'true' : 'false'} />
+        {children}
+        <div className="toast-stack" aria-live="polite">
+          <AnimatePresence>
+            {toasts.map((t) => (
+              <motion.div
+                key={t.id}
+                className={`toast ${t.error ? 'toast-error' : ''}`}
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, x: -20 }}
               >
-                <X size={16} />
-              </button>
-            </motion.div>
-          ))}
-        </AnimatePresence>
-      </div>
-    </Ctx.Provider>
+                {t.error ? <AlertCircle size={21} /> : <CheckCircle2 size={21} />}
+                <span>{t.message}</span>
+                <button
+                  type="button"
+                  aria-label="إغلاق التنبيه"
+                  onClick={() => setToasts((s) => s.filter((x) => x.id !== t.id))}
+                >
+                  <X size={16} />
+                </button>
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </div>
+      </Ctx.Provider>
+    </MotionConfig>
   );
 }

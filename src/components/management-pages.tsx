@@ -39,6 +39,7 @@ import { ActivityChart } from './dashboard';
 import { roleLabels } from './workspace-shell';
 import type { Doctor } from '@/lib/types';
 import { formatDoctorName } from '@/lib/format';
+import { formatFeeShort, normalizeArabic } from '@/lib/domain/locale';
 export function TeamPage() {
   const { data, act } = useApp();
   const [branchOpen, setBranchOpen] = useState(false);
@@ -49,19 +50,17 @@ export function TeamPage() {
     [edit, setEdit] = useState<Doctor | null>(null);
   const org = data?.organization;
   const docs = data?.doctors.filter((d) => d.organizationId === org?.id) ?? [];
+  const normalizedQuery = normalizeArabic(query);
   const team =
     data?.team.filter(
       (u) =>
         (tab === 'doctors' ? u.role === 'doctor' : u.role === 'receptionist') &&
-        (!query || u.name.includes(query)),
+        (!normalizedQuery || normalizeArabic(u.name).includes(normalizedQuery)),
     ) ?? [];
   const max = org?.tier === 'solo_starter' ? 1 : org?.tier === 'clinic_pro' ? 10 : '∞';
   return (
     <>
-      <PageHeading
-        title="فريق واحد. عناية متكاملة."
-        description="أشخاص يصنعون الفرق كل يوم. أدر فريقك ومساحة عملهم."
-      >
+      <PageHeading title="فريق المركز" description="إدارة الأطباء وموظفي الاستقبال والفروع.">
         <Button variant="outline" onClick={() => setBranchOpen(true)}>
           <Building2 size={18} />
           إضافة فرع
@@ -125,6 +124,7 @@ export function TeamPage() {
               { key: 'reception', label: 'موظفو الاستقبال' },
             ].map((t) => (
               <button
+                type="button"
                 className={tab === t.key ? 'selected' : ''}
                 key={t.key}
                 onClick={() => setTab(t.key)}
@@ -136,6 +136,7 @@ export function TeamPage() {
           <div className="input-icon">
             <Search size={17} />
             <input
+              aria-label="ابحث عن عضو في الفريق"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="ابحث عن عضو في الفريق…"
@@ -152,7 +153,7 @@ export function TeamPage() {
                   <th>التخصص / الدور</th>
                   <th>الحالة</th>
                   <th>الكشفية</th>
-                  <th />
+                  <th aria-label="الإجراءات" />
                 </tr>
               </thead>
               <tbody>
@@ -163,10 +164,7 @@ export function TeamPage() {
                       <td>
                         <div className="patient-cell">
                           <Avatar name={u.name} image={d?.image} />
-                          <strong>
-                            {d ? 'د. ' : ''}
-                            {u.name}
-                          </strong>
+                          <strong>{d ? formatDoctorName(u.name) : u.name}</strong>
                         </div>
                       </td>
                       <td>
@@ -176,10 +174,11 @@ export function TeamPage() {
                       <td>
                         <Badge status={d && !d.verified ? 'pending' : 'active'} />
                       </td>
-                      <td>{d ? `$${d.fee}` : '—'}</td>
+                      <td dir="ltr">{d ? formatFeeShort(d.fee) : '—'}</td>
                       <td>
                         {d && (
                           <button
+                            type="button"
                             className="icon-button"
                             aria-label={`تعديل كشفية ${u.name}`}
                             onClick={() => setEdit(d)}
@@ -292,7 +291,7 @@ export function TeamPage() {
             </select>
           </Field>
           <Field label="الترخيص الطبي (مطلوب للأطباء)">
-            <input name="license" placeholder="رقم الترخيص" />
+            <input name="license" dir="ltr" placeholder="رقم الترخيص" />
           </Field>
           <Field label="الدور">
             <select name="role">
@@ -315,8 +314,8 @@ export function TeamPage() {
                 ))}
               </select>
             </Field>
-            <Field label="الكشفية بالدولار">
-              <input name="fee" type="number" min="0" max="10000" defaultValue="20" required />
+            <Field label="الكشفية بالدولار (USD)">
+              <input name="fee" type="number" min="0" max="1000000" defaultValue="20" required />
             </Field>
           </div>
           <Submit busy={busy}>إضافة عضو</Submit>
@@ -345,14 +344,22 @@ export function TeamPage() {
               setBusy(false);
             }}
           >
-            <Field label="الكشفية">
-              <input name="fee" type="number" min="0" defaultValue={edit.fee} required />
+            <Field label="الكشفية بالدولار">
+              <input
+                name="fee"
+                type="number"
+                min="0"
+                max="1000000"
+                defaultValue={edit.fee}
+                required
+              />
             </Field>
-            <Field label="المراجعة">
+            <Field label="المراجعة بالدولار">
               <input
                 name="followUpFee"
                 type="number"
                 min="0"
+                max="1000000"
                 defaultValue={edit.followUpFee}
                 required
               />
@@ -368,7 +375,7 @@ const plans = [
   {
     key: 'solo_starter',
     name: 'Solo Starter',
-    ar: 'رعاية تبدأ من عيادتك',
+    ar: 'عيادة فردية',
     price: 19,
     features: [
       'طبيب واحد، وفرع واحد',
@@ -380,7 +387,7 @@ const plans = [
   {
     key: 'clinic_pro',
     name: 'Clinic Pro',
-    ar: 'فريق متكامل، في مساحة واحدة',
+    ar: 'مركز طبي متعدد الأطباء',
     price: 59,
     features: [
       'حتى 10 أطباء و3 فروع',
@@ -392,7 +399,7 @@ const plans = [
   {
     key: 'enterprise',
     name: 'Enterprise',
-    ar: 'مساحة تنمو مع طموحك',
+    ar: 'مؤسسات ومجموعات طبية',
     price: null,
     features: [
       'أطباء وفروع دون حدود الباقات',
@@ -410,15 +417,15 @@ export function BillingPage() {
   return (
     <>
       <PageHeading
-        title="خطتك، على قدر طموحك"
-        description="كل ما تحتاجه لتنمية مركزك، بوضوح ومرونة."
+        title="الاشتراك والفوترة"
+        description="إدارة الباقة الحالية وطلبات التفعيل اليدوي."
       />
       <section className="current-plan">
         <div>
           <Badge status={org?.subscriptionStatus ?? 'trialing'} />
           <span className="eyebrow">باقتك الحالية</span>
           <h2 dir="ltr">{plans.find((p) => p.key === org?.tier)?.name ?? 'Clinic Pro'}</h2>
-          <p>مساحة تنظّم التفاصيل، لتتفرغ للرعاية.</p>
+          <p>تابع حالة الاشتراك وتاريخ انتهاء الفترة الحالية.</p>
         </div>
         <div className="current-plan-details">
           <div>
@@ -442,8 +449,8 @@ export function BillingPage() {
       </section>
       <div className="section-heading billing-section-heading">
         <div>
-          <h2>لكل مرحلة، مساحة تناسبها</h2>
-          <p>باقات اشتراك مرنة مصممة لتناسب مختلف العيادات والمراكز الطبية مع دعم كامل.</p>
+          <h2>الباقات المتاحة</h2>
+          <p>اختر الباقة المناسبة لحجم مركزك لإرسال طلب تفعيل.</p>
         </div>
         <span className="date-chip">فوترة شهرية</span>
       </div>
@@ -453,13 +460,13 @@ export function BillingPage() {
             key={p.key}
             className={`pricing-card ${p.key === 'clinic_pro' ? 'featured' : ''}`}
           >
-            {p.key === 'clinic_pro' && <span className="popular-plan">المساحة الأكثر تكاملًا</span>}
+            {p.key === 'clinic_pro' && <span className="popular-plan">الأكثر اختيارًا</span>}
             <span className="plan-ar">{p.ar}</span>
             <h3 dir="ltr">{p.name}</h3>
             <div className="plan-price">
               {p.price ? (
                 <>
-                  <b>${p.price}</b>
+                  <b dir="ltr">{formatFeeShort(p.price)}</b>
                   <span>/ شهريًا</span>
                 </>
               ) : (
@@ -475,6 +482,7 @@ export function BillingPage() {
               ))}
             </ul>
             <Button
+              type="button"
               variant={p.key === 'clinic_pro' ? 'default' : 'outline'}
               className="full-width"
               disabled={p.key === org?.tier}
@@ -517,10 +525,10 @@ export function BillingPage() {
           )}
         </section>
         <section className="card">
-          <CardHeading title="فواتير الاشتراك" subtitle="شفافية في كل تفصيلة." />
+          <CardHeading title="فواتير الاشتراك" subtitle="سجل الفواتير الصادرة." />
           <Empty
             title="لا توجد فواتير صادرة"
-            text="يتم إنشاء الفواتير وتوثيقها تلقائيًا عند تجديد الاشتراك أو إصدار دورات الفوترة."
+            text="تظهر الفواتير هنا عند تجديد الاشتراك أو ربط بوابة دفع."
           />
         </section>
       </div>
@@ -535,6 +543,7 @@ export function BillingPage() {
           يتطلب التفعيل موافقة مسؤول المنصة.
         </div>
         <Button
+          type="button"
           className="full-width"
           disabled={busy}
           onClick={async () => {
@@ -563,10 +572,7 @@ export function ReportsPage() {
   const doctors = data?.doctors.filter((d) => d.organizationId === data.user?.organizationId) ?? [];
   return (
     <>
-      <PageHeading
-        title="أرقام تحكي قصة الرعاية"
-        description="تابع أداء مركزك، واتخذ خطوتك القادمة بثقة."
-      >
+      <PageHeading title="التقارير والأداء" description="ملخص الزيارات والتحصيلات النقدية للمركز.">
         <DownloadCSV
           name="clinicbook-report"
           rows={[
@@ -577,7 +583,7 @@ export function ReportsPage() {
       </PageHeading>
       <div className="stats-grid report-stats">
         {[
-          { title: 'الكشفيات المحصّلة', value: `$${collected}`, icon: Wallet },
+          { title: 'الكشفيات المحصّلة', value: formatFeeShort(collected), icon: Wallet },
           { title: 'الزيارات المكتملة', value: complete, icon: CheckCircle2 },
           {
             title: 'عدد المرضى',
@@ -605,18 +611,17 @@ export function ReportsPage() {
         ))}
       </div>
       <section className="card">
-        <CardHeading
-          title="الإيرادات المحصّلة"
-          subtitle="تحصيلات نقدية مسجلة فعليًا في بيانات العرض"
-        >
+        <CardHeading title="الإيرادات المحصّلة" subtitle="التحصيلات النقدية المسجلة في حساب المركز">
           <div className="segmented">
             <button
+              type="button"
               className={period === 'week' ? 'selected' : ''}
               onClick={() => setPeriod('week')}
             >
               7 أيام
             </button>
             <button
+              type="button"
               className={period === 'month' ? 'selected' : ''}
               onClick={() => setPeriod('month')}
             >
@@ -641,7 +646,10 @@ export function ReportsPage() {
             </thead>
             <tbody>
               {doctors.map((d) => {
-                const a = filtered.filter((a) => a.doctorId === d.id);
+                const a = filtered.filter((appt) => appt.doctorId === d.id);
+                const docCollected = a
+                  .filter((appt) => appt.payment === 'paid_cash')
+                  .reduce((s, appt) => s + appt.fee, 0);
                 return (
                   <tr key={d.id}>
                     <td>
@@ -651,11 +659,9 @@ export function ReportsPage() {
                       </div>
                     </td>
                     <td>{a.length}</td>
-                    <td>{a.filter((a) => a.status === 'completed').length}</td>
-                    <td>{a.filter((a) => a.status === 'no_show').length}</td>
-                    <td>
-                      ${a.filter((a) => a.payment === 'paid_cash').reduce((s, a) => s + a.fee, 0)}
-                    </td>
+                    <td>{a.filter((appt) => appt.status === 'completed').length}</td>
+                    <td>{a.filter((appt) => appt.status === 'no_show').length}</td>
+                    <td dir="ltr">{formatFeeShort(docCollected)}</td>
                   </tr>
                 );
               })}
@@ -673,8 +679,8 @@ export function SettingsPage() {
   return (
     <>
       <PageHeading
-        title="تفاصيل مركزك، بطريقتك"
-        description="اضبط بيانات المؤسسة وقواعد الحجز بما يناسب فريقك ومرضاك."
+        title="إعدادات المركز"
+        description="ضبط بيانات المؤسسة وقواعد الحجز وسياسة الإلغاء."
       />
       <div className="settings-layout">
         <aside className="settings-nav">
@@ -709,10 +715,7 @@ export function SettingsPage() {
                 setBusy(false);
               }}
             >
-              <CardHeading
-                title="بيانات المركز"
-                subtitle="المعلومات التي تعرّف مرضاك بمكان الرعاية."
-              />
+              <CardHeading title="بيانات المركز" subtitle="المعلومات التي تظهر للمرضى عند الحجز." />
               <div className="settings-form" id="clinic-details">
                 <div className="form-grid">
                   <Field label="اسم المركز">
@@ -831,8 +834,8 @@ export function AdminPage() {
       <main className="admin-content">
         <PageHeading
           eyebrow="غرفة التحكم"
-          title="صورة أشمل. رعاية أوسع."
-          description="حوكمة المؤسسات الطبية، ومتابعة الاعتماد والاشتراكات من مكان واحد."
+          title="إدارة المنصة"
+          description="حوكمة المؤسسات الطبية ومتابعة الاعتماد والاشتراكات."
         />
         <div className="stats-grid">
           {[
@@ -867,6 +870,7 @@ export function AdminPage() {
               { key: 'audit', name: 'سجل التدقيق' },
             ].map((t) => (
               <button
+                type="button"
                 key={t.key}
                 className={tab === t.key ? 'selected' : ''}
                 onClick={() => setTab(t.key)}
@@ -911,6 +915,7 @@ export function AdminPage() {
                             {v.status === 'pending' && (
                               <div className="inline-actions">
                                 <Button
+                                  type="button"
                                   size="sm"
                                   disabled={busy}
                                   onClick={async () => {
@@ -929,7 +934,12 @@ export function AdminPage() {
                                   <Check size={16} />
                                   اعتماد
                                 </Button>
-                                <Button size="sm" variant="outline" onClick={() => setReject(v.id)}>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => setReject(v.id)}
+                                >
                                   رفض
                                 </Button>
                               </div>
@@ -969,7 +979,7 @@ export function AdminPage() {
                           <strong>{o.name}</strong>
                           <small>{o.city}</small>
                         </td>
-                        <td>{plans.find((p) => p.key === o.tier)?.name}</td>
+                        <td dir="ltr">{plans.find((p) => p.key === o.tier)?.name}</td>
                         <td>
                           <Badge status={o.subscriptionStatus} />
                         </td>
@@ -1020,7 +1030,11 @@ export function AdminPage() {
                               }
                             }}
                           >
-                            <select name="tier" defaultValue={o.tier}>
+                            <select
+                              name="tier"
+                              aria-label={`اختر باقة ${o.name}`}
+                              defaultValue={o.tier}
+                            >
                               {plans.map((p) => (
                                 <option key={p.key} value={p.key}>
                                   {p.name}
@@ -1040,8 +1054,11 @@ export function AdminPage() {
             </>
           ) : tab === 'references' ? (
             <>
-              <CardHeading title="دليل المدن والتخصصات" subtitle="إضافات إدارية محفوظة محليًا">
-                <Button onClick={() => setReference(true)}>
+              <CardHeading
+                title="دليل المدن والتخصصات"
+                subtitle="إدارة المدن والتخصصات المعتمدة في المنصة"
+              >
+                <Button type="button" onClick={() => setReference(true)}>
                   <Plus size={17} />
                   إضافة عنصر
                 </Button>
@@ -1065,7 +1082,7 @@ export function AdminPage() {
             <>
               <CardHeading
                 title="سجل الإجراءات"
-                subtitle="يسجل العمليات المحلية دون تضمين محتوى الملاحظات الطبية."
+                subtitle="يسجل العمليات الإدارية والتشغيلية دون تضمين محتوى الملاحظات الطبية."
               />
               {admin?.audit.length ? (
                 <div className="table-scroll">
@@ -1081,11 +1098,11 @@ export function AdminPage() {
                       {admin.audit.map((a) => (
                         <tr key={a.id}>
                           <td>
-                            <code>{a.action}</code>
+                            <code dir="ltr">{a.action}</code>
                           </td>
                           <td>{dateLabel(a.created_at)}</td>
                           <td>
-                            <code>{a.entity_id.slice(0, 20)}</code>
+                            <code dir="ltr">{a.entity_id.slice(0, 20)}</code>
                           </td>
                         </tr>
                       ))}

@@ -16,6 +16,8 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import type { AgentDoctorCard } from '@/lib/services/agent-service';
+import { formatDoctorName } from '@/lib/format';
+import { CLINIC_TIMEZONE, EMERGENCY_NUMBER, formatFeeUsd, LOCALE_AR } from '@/lib/domain/locale';
 import { useApp } from './app-provider';
 import { Modal } from './ui/dialog';
 
@@ -33,7 +35,7 @@ interface ChatMessage {
 const INITIAL_WELCOME_MESSAGE: ChatMessage = {
   id: 'welcome',
   sender: 'agent',
-  text: 'مرحباً بك في مساعد الحجز والإرشاد العام لمنصة ClinicBook 🌿.\n\nأساعدك في استكشاف الأطباء وحجز المواعيد، مع تنبيهات تعتمد على قواعد لغوية للأعراض المحتملة الخطورة. هذا التوجيه ليس تشخيصًا طبيًا ولا يغني عن تقييم الطبيب. وقد تُستخدم ردود مولّدة نصيًا عند تفعيلها.',
+  text: 'مرحباً بك في مساعد الحجز والإرشاد العام لمنصة ClinicBook.\n\nأساعدك في استكشاف الأطباء وحجز المواعيد، مع تنبيهات تعتمد على قواعد لغوية للأعراض المحتملة الخطورة. هذا التوجيه ليس تشخيصاً طبياً ولا يغني عن تقييم الطبيب. وقد تُستخدم ردود مولّدة نصياً عند تفعيلها.',
   time: 'الآن',
   suggestedActions: [
     'عندي ألم في الأسنان',
@@ -42,6 +44,10 @@ const INITIAL_WELCOME_MESSAGE: ChatMessage = {
     'مواعيد أطباء الأطفال اليوم',
   ],
 };
+
+function renderFormattedText(raw: string): string {
+  return raw.replaceAll('**', '');
+}
 
 export function AgentChatDrawer({ initialOpen = false }: { initialOpen?: boolean } = {}) {
   const router = useRouter();
@@ -69,9 +75,10 @@ export function AgentChatDrawer({ initialOpen = false }: { initialOpen?: boolean
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
+  const fabRef = useRef<HTMLButtonElement>(null);
   const bookingTriggerRef = useRef<HTMLButtonElement>(null);
+  const wasOpenRef = useRef(initialOpen);
 
-  // إخفاء التلميح الترحيبي تلقائياً بعد 9 ثوانٍ
   useEffect(() => {
     const timer = setTimeout(() => {
       setShowTooltip(false);
@@ -79,14 +86,12 @@ export function AgentChatDrawer({ initialOpen = false }: { initialOpen?: boolean
     return () => clearTimeout(timer);
   }, []);
 
-  // التمرير التلقائي لأسفل المحادثة
   useEffect(() => {
     if (isOpen) {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
   }, [messages, isOpen]);
 
-  // إغلاق الدرج عند الضغط على Escape
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isOpen && !bookingModal?.open && !e.defaultPrevented) {
@@ -97,10 +102,15 @@ export function AgentChatDrawer({ initialOpen = false }: { initialOpen?: boolean
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, bookingModal]);
 
-  // التركيز على حقل الإدخال عند الفتح
   useEffect(() => {
     if (isOpen) {
-      setTimeout(() => inputRef.current?.focus(), 150);
+      wasOpenRef.current = true;
+      const focusTimer = setTimeout(() => inputRef.current?.focus(), 150);
+      return () => clearTimeout(focusTimer);
+    }
+    if (wasOpenRef.current) {
+      wasOpenRef.current = false;
+      fabRef.current?.focus();
     }
   }, [isOpen]);
 
@@ -131,7 +141,6 @@ export function AgentChatDrawer({ initialOpen = false }: { initialOpen?: boolean
     });
     setBookingError(null);
 
-    // ملء بيانات المريض تلقائياً إن كان مسجلاً بالمنصة
     if (appData?.user?.name && !patientName) {
       setPatientName(appData.user.name);
     }
@@ -143,6 +152,13 @@ export function AgentChatDrawer({ initialOpen = false }: { initialOpen?: boolean
     }
   };
 
+  const formatCurrentTime = () =>
+    new Date().toLocaleTimeString(LOCALE_AR, {
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: CLINIC_TIMEZONE,
+    });
+
   const handleSendMessage = async (textToSend?: string) => {
     const text = (textToSend ?? inputMessage).trim();
     if (!text || isLoading) return;
@@ -151,7 +167,7 @@ export function AgentChatDrawer({ initialOpen = false }: { initialOpen?: boolean
       id: `user-${Date.now()}`,
       sender: 'user',
       text,
-      time: new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' }),
+      time: formatCurrentTime(),
     };
 
     setMessages((prev) => [...prev, userMsg]);
@@ -171,7 +187,7 @@ export function AgentChatDrawer({ initialOpen = false }: { initialOpen?: boolean
           id: `agent-${Date.now()}`,
           sender: 'agent',
           text: json.data.reply,
-          time: new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' }),
+          time: formatCurrentTime(),
           emergency: json.data.emergency,
           doctors: json.data.doctors,
           suggestedActions: json.data.suggestedActions,
@@ -253,16 +269,15 @@ export function AgentChatDrawer({ initialOpen = false }: { initialOpen?: boolean
 
       const json = await res.json();
       if (json.success) {
-        const timeFormatted = new Date(bookingModal.start).toLocaleTimeString('ar-SA', {
+        const timeFormatted = new Date(bookingModal.start).toLocaleTimeString(LOCALE_AR, {
           hour: '2-digit',
           minute: '2-digit',
-          timeZone: 'Asia/Damascus',
+          timeZone: CLINIC_TIMEZONE,
         });
-        const dateFormatted = new Date(bookingModal.start).toLocaleDateString('ar-SA', {
-          timeZone: 'Asia/Damascus',
+        const dateFormatted = new Date(bookingModal.start).toLocaleDateString(LOCALE_AR, {
+          timeZone: CLINIC_TIMEZONE,
         });
 
-        // تحديث حالة التطبيق العامة فوراً لإظهار الموعد في كافة الصفحات
         await refresh();
 
         setMessages((prev) => [
@@ -270,7 +285,7 @@ export function AgentChatDrawer({ initialOpen = false }: { initialOpen?: boolean
           {
             id: `booking-success-${Date.now()}`,
             sender: 'agent',
-            text: `✅ **تم تأكيد حجز موعدك بنجاح!**\n\n• المريض: ${patientName.trim()}\n• الطبيب: د. ${bookingModal.doctorName}\n• الموعد: ${dateFormatted} في تمام ${timeFormatted}\n• الكشفية: ${bookingModal.fee} ل.س\n\nتم حفظ الموعد في جدول العيادة، ويمكنك مراجعته وإدارته في أي وقت من صفحة "مواعيدي".`,
+            text: `تم تأكيد حجز موعدك بنجاح!\n\n• المريض: ${patientName.trim()}\n• الطبيب: ${formatDoctorName(bookingModal.doctorName)}\n• الموعد: ${dateFormatted} في تمام ${timeFormatted}\n• الكشفية: ${formatFeeUsd(bookingModal.fee)}\n\nتم حفظ الموعد في جدول العيادة، ويمكنك مراجعته وإدارته في أي وقت من صفحة "مواعيدي".`,
             time: 'الآن',
             bookingSuccess: true,
             suggestedActions: ['الانتقال إلى مواعيدي', 'حجز موعد إضافي'],
@@ -296,32 +311,31 @@ export function AgentChatDrawer({ initialOpen = false }: { initialOpen?: boolean
     <>
       {/* التلميح الترحيبي العائم */}
       {!isOpen && showTooltip && (
-        <div
-          role="status"
-          className="agent-tooltip-bubble"
-          onClick={() => {
-            setIsOpen(true);
-            setShowTooltip(false);
-          }}
-        >
-          <Sparkles className="h-4 w-4 text-emerald-600 shrink-0" />
-          <span className="cursor-pointer">هل تحتاج مساعدة في اختيار طبيبك؟</span>
+        <div role="status" className="agent-tooltip-bubble">
+          <Sparkles className="h-4 w-4 text-emerald-700 shrink-0" />
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
+            onClick={() => {
+              setIsOpen(true);
               setShowTooltip(false);
             }}
+            className="border-0 bg-transparent p-0 text-inherit cursor-pointer"
+          >
+            هل تحتاج مساعدة في اختيار طبيبك؟
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowTooltip(false)}
             aria-label="إغلاق التلميح"
-            className="rounded p-0.5 text-slate-400 hover:text-slate-700 focus:outline-none"
+            className="rounded p-0.5 text-slate-600 hover:text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500"
           >
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
       )}
 
-      {/* الزر العائم لفتح المساعد الذكي */}
       <button
+        ref={fabRef}
         type="button"
         onClick={() => {
           setIsOpen(true);
@@ -339,7 +353,6 @@ export function AgentChatDrawer({ initialOpen = false }: { initialOpen?: boolean
         <span className="font-semibold tracking-wide text-white">المساعد الطبي</span>
       </button>
 
-      {/* خلفية التعتيم (Backdrop) */}
       {isOpen && (
         <div
           role="presentation"
@@ -348,30 +361,27 @@ export function AgentChatDrawer({ initialOpen = false }: { initialOpen?: boolean
         />
       )}
 
-      {/* نافذة الدرج الجانبي للمحادثة (Chat Drawer) */}
       <aside
         ref={drawerRef}
         aria-label="المساعد الطبي الذكي"
         aria-hidden={!isOpen}
         hidden={!isOpen}
         dir="rtl"
-        className={`fixed inset-y-0 left-0 z-50 flex w-full max-w-md flex-col bg-white shadow-2xl transition-transform duration-300 ease-in-out dark:bg-slate-900 ${
+        className={`fixed inset-y-0 end-0 z-50 flex w-full max-w-md flex-col bg-white shadow-2xl transition-transform duration-300 ease-in-out dark:bg-slate-900 ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        {/* شريط رأس المحادثة */}
-        <header className="flex items-center justify-between border-b border-teal-900/10 bg-gradient-to-r from-teal-800 via-teal-900 to-emerald-900 p-4 text-white">
+        <header className="flex items-center justify-between border-b border-teal-900/10 bg-teal-900 p-4 text-white">
           <div className="flex items-center gap-3">
-            <div className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 backdrop-blur-md">
+            <div className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-white/10">
               <Bot className="h-6 w-6 text-emerald-300" />
-              <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-teal-900 bg-emerald-400"></span>
+              <span className="absolute -bottom-0.5 end-0 h-3 w-3 rounded-full border-2 border-teal-900 bg-emerald-400"></span>
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-bold text-white">مساعد ClinicBook</h2>
                 <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-950/70 px-2 py-0.5 text-[11px] font-medium text-emerald-200">
-                  <Sparkles className="h-3 w-3" />
-                  متاح 24/7
+                  إرشاد آلي
                 </span>
               </div>
               <p className="text-xs text-teal-100">حجز المواعيد وتنبيهات احترازية بالقواعد</p>
@@ -383,7 +393,7 @@ export function AgentChatDrawer({ initialOpen = false }: { initialOpen?: boolean
               onClick={handleResetChat}
               aria-label="بدء محادثة جديدة"
               title="بدء محادثة جديدة"
-              className="rounded-lg p-2 text-white/80 hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-teal-300 transition"
+              className="rounded-lg p-2 text-white/85 hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-teal-300 transition min-h-[40px] min-w-[40px] flex items-center justify-center"
             >
               <RotateCcw className="h-4 w-4" />
             </button>
@@ -391,14 +401,13 @@ export function AgentChatDrawer({ initialOpen = false }: { initialOpen?: boolean
               type="button"
               onClick={() => setIsOpen(false)}
               aria-label="إغلاق نافذة المساعد"
-              className="rounded-lg p-2 text-white/80 hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-teal-300 transition"
+              className="rounded-lg p-2 text-white/85 hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-teal-300 transition min-h-[40px] min-w-[40px] flex items-center justify-center"
             >
               <X className="h-5 w-5" />
             </button>
           </div>
         </header>
 
-        {/* جسم المحادثة والرسائل */}
         <div className="flex-1 space-y-4 overflow-y-auto p-4 bg-slate-50/50 dark:bg-slate-900/50">
           {messages.map((msg) => (
             <div
@@ -422,30 +431,22 @@ export function AgentChatDrawer({ initialOpen = false }: { initialOpen?: boolean
                     <span>تنبيه احترازي للطوارئ</span>
                   </div>
                 )}
-                <div className="whitespace-pre-wrap">{msg.text}</div>
+                <div className="whitespace-pre-wrap">{renderFormattedText(msg.text)}</div>
 
-                {/* أزرار الاتصال السريع المباشر في حالات الطوارئ */}
                 {msg.emergency && (
                   <div className="mt-3.5 flex flex-wrap gap-2 border-t border-rose-200/80 pt-3 dark:border-rose-900/60">
                     <a
-                      href="tel:110"
+                      href={`tel:${EMERGENCY_NUMBER}`}
                       className="inline-flex items-center gap-1.5 rounded-xl bg-rose-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-rose-800 transition"
                     >
                       <PhoneCall className="h-3.5 w-3.5" />
-                      <span>إسعاف فوري (110)</span>
-                    </a>
-                    <a
-                      href="tel:997"
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-white px-3.5 py-2 text-xs font-bold text-rose-800 hover:bg-rose-50 dark:bg-slate-900 dark:border-rose-700 dark:text-rose-200 transition"
-                    >
-                      <PhoneCall className="h-3.5 w-3.5" />
-                      <span>اتصال بالإسعاف (997)</span>
+                      <span>اتصال بالإسعاف ({EMERGENCY_NUMBER})</span>
                     </a>
                   </div>
                 )}
 
                 <div
-                  className={`mt-1.5 text-[10px] ${
+                  className={`mt-1.5 text-[11px] ${
                     msg.sender === 'user' ? 'text-teal-100' : 'text-slate-600 dark:text-slate-300'
                   }`}
                 >
@@ -453,7 +454,6 @@ export function AgentChatDrawer({ initialOpen = false }: { initialOpen?: boolean
                 </div>
               </div>
 
-              {/* بطاقات الأطباء والفترات المقترحة */}
               {msg.doctors && msg.doctors.length > 0 && (
                 <div className="mt-3 w-full space-y-2.5">
                   <div className="text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center justify-between">
@@ -465,22 +465,22 @@ export function AgentChatDrawer({ initialOpen = false }: { initialOpen?: boolean
                   {msg.doctors.map((doc) => (
                     <div
                       key={doc.doctorId}
-                      className="rounded-xl border border-teal-100/80 bg-white p-3.5 text-right shadow-sm hover:border-teal-200 transition dark:border-teal-900/50 dark:bg-slate-800"
+                      className="rounded-xl border border-teal-100/80 bg-white p-3.5 text-start shadow-sm hover:border-teal-200 transition dark:border-teal-900/50 dark:bg-slate-800"
                     >
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <div className="font-bold text-slate-800 dark:text-white">
-                          د. {doc.doctorName}
+                          {formatDoctorName(doc.doctorName)}
                         </div>
                         <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-semibold text-teal-800 border border-teal-200/60 dark:bg-teal-950 dark:text-teal-300 dark:border-teal-800">
-                          {doc.fee} ل.س
+                          {formatFeeUsd(doc.fee)}
                         </span>
                       </div>
-                      <div className="mt-1 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
+                      <div className="mt-1 flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
                         <span>
                           {doc.specialty} • {doc.clinic}
                         </span>
                         {doc.date && (
-                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-700 dark:bg-slate-700 dark:text-slate-200">
                             {doc.isFutureDate ? `أقرب موعد: ${doc.date}` : `مواعيد اليوم`}
                           </span>
                         )}
@@ -489,10 +489,10 @@ export function AgentChatDrawer({ initialOpen = false }: { initialOpen?: boolean
                       {doc.slots.length > 0 ? (
                         <div className="mt-2.5 flex flex-wrap gap-1.5">
                           {doc.slots.slice(0, 5).map((s) => {
-                            const timeStr = new Date(s.start).toLocaleTimeString('ar-SA', {
+                            const timeStr = new Date(s.start).toLocaleTimeString(LOCALE_AR, {
                               hour: '2-digit',
                               minute: '2-digit',
-                              timeZone: 'Asia/Damascus',
+                              timeZone: CLINIC_TIMEZONE,
                             });
                             return (
                               <button
@@ -507,16 +507,16 @@ export function AgentChatDrawer({ initialOpen = false }: { initialOpen?: boolean
                                     event.currentTarget,
                                   )
                                 }
-                                className="flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50/50 px-2.5 py-1 text-xs font-medium text-teal-800 transition hover:bg-teal-700 hover:text-white hover:border-teal-700 dark:border-teal-800 dark:bg-slate-900 dark:text-teal-300 dark:hover:bg-teal-600 dark:hover:text-white"
+                                className="flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50/50 px-2.5 py-1.5 text-xs font-medium text-teal-800 transition hover:bg-teal-700 hover:text-white hover:border-teal-700 dark:border-teal-800 dark:bg-slate-900 dark:text-teal-300 dark:hover:bg-teal-600 dark:hover:text-white"
                               >
                                 <Clock className="h-3 w-3" />
-                                <span>{timeStr}</span>
+                                <span dir="ltr">{timeStr}</span>
                               </button>
                             );
                           })}
                         </div>
                       ) : (
-                        <div className="mt-1 text-[11px] text-amber-600 font-medium">
+                        <div className="mt-1 text-[11px] text-amber-700 dark:text-amber-300 font-medium">
                           لا توجد فترات شاغرة لليوم
                         </div>
                       )}
@@ -539,15 +539,14 @@ export function AgentChatDrawer({ initialOpen = false }: { initialOpen?: boolean
                 </div>
               )}
 
-              {/* أزرار الإجراءات السريعة (Quick Suggestions) */}
               {msg.suggestedActions && msg.suggestedActions.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1.5">
-                  {msg.suggestedActions.map((action, idx) => (
+                  {msg.suggestedActions.map((action) => (
                     <button
-                      key={idx}
+                      key={action}
                       type="button"
                       onClick={() => handleActionClick(action)}
-                      className="rounded-full border border-teal-300 bg-white px-3 py-1 text-xs font-medium text-teal-900 shadow-sm transition hover:bg-teal-50 hover:border-teal-400 dark:border-teal-600 dark:bg-slate-800 dark:text-teal-200 dark:hover:bg-slate-700"
+                      className="rounded-full border border-teal-300 bg-white px-3 py-1.5 text-xs font-medium text-teal-900 shadow-sm transition hover:bg-teal-50 hover:border-teal-400 dark:border-teal-600 dark:bg-slate-800 dark:text-teal-200 dark:hover:bg-slate-700"
                     >
                       {action}
                     </button>
@@ -566,7 +565,6 @@ export function AgentChatDrawer({ initialOpen = false }: { initialOpen?: boolean
           <div ref={messagesEndRef} />
         </div>
 
-        {/* حقل الإدخال السفلي */}
         <footer className="border-t border-slate-100 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
           <form
             onSubmit={(e) => {
@@ -575,7 +573,11 @@ export function AgentChatDrawer({ initialOpen = false }: { initialOpen?: boolean
             }}
             className="flex items-center gap-2"
           >
+            <label htmlFor="agent-chat-input" className="sr-only">
+              اكتب استفسارك أو الأعراض التي تشعر بها
+            </label>
             <input
+              id="agent-chat-input"
               ref={inputRef}
               type="text"
               value={inputMessage}
@@ -587,7 +589,7 @@ export function AgentChatDrawer({ initialOpen = false }: { initialOpen?: boolean
               type="submit"
               disabled={isLoading || !inputMessage.trim()}
               aria-label="إرسال الرسالة"
-              className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-800 text-white transition hover:bg-teal-900 disabled:opacity-40 dark:bg-teal-700 dark:hover:bg-teal-600"
+              className="flex h-11 w-11 items-center justify-center rounded-xl bg-teal-800 text-white transition hover:bg-teal-900 disabled:opacity-40 dark:bg-teal-700 dark:hover:bg-teal-600"
             >
               <Send className="h-4 w-4 -scale-x-100" />
             </button>
@@ -595,7 +597,6 @@ export function AgentChatDrawer({ initialOpen = false }: { initialOpen?: boolean
         </footer>
       </aside>
 
-      {/* نافذة التأكيد السريع للموعد من داخل المحادثة */}
       <Modal
         open={bookingModal?.open ?? false}
         onClose={() => setBookingModal(null)}
@@ -607,19 +608,24 @@ export function AgentChatDrawer({ initialOpen = false }: { initialOpen?: boolean
           <>
             <div className="mt-3.5 space-y-1.5 rounded-xl bg-teal-50/60 p-3 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-200 border border-teal-100/80 dark:border-teal-900/40">
               <div>
-                <strong>الطبيب المعالج:</strong> د. {bookingModal.doctorName}
+                <strong>الطبيب المعالج:</strong> {formatDoctorName(bookingModal.doctorName)}
               </div>
               <div>
                 <strong>تاريخ ووقت الموعد:</strong>{' '}
-                {new Date(bookingModal.start).toLocaleDateString('ar-SA')} في تمام{' '}
-                {new Date(bookingModal.start).toLocaleTimeString('ar-SA', {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                  timeZone: 'Asia/Damascus',
-                })}
+                {new Date(bookingModal.start).toLocaleDateString(LOCALE_AR, {
+                  timeZone: CLINIC_TIMEZONE,
+                })}{' '}
+                في تمام{' '}
+                <span dir="ltr">
+                  {new Date(bookingModal.start).toLocaleTimeString(LOCALE_AR, {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    timeZone: CLINIC_TIMEZONE,
+                  })}
+                </span>
               </div>
               <div>
-                <strong>كشفية العيادة:</strong> {bookingModal.fee} ل.س
+                <strong>كشفية العيادة:</strong> {formatFeeUsd(bookingModal.fee)}
               </div>
             </div>
 
@@ -665,6 +671,7 @@ export function AgentChatDrawer({ initialOpen = false }: { initialOpen?: boolean
                 <input
                   id="agent-booking-patient-phone"
                   type="tel"
+                  dir="ltr"
                   required
                   value={patientPhone}
                   onChange={(e) => setPatientPhone(e.target.value)}

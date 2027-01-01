@@ -65,6 +65,7 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
   // Password reset request (email only; the link does the rest)
   const [resetEmail, setResetEmail] = useState('');
   const [resetSent, setResetSent] = useState(false);
+  const [resetError, setResetError] = useState('');
   const [signUpErrors, setSignUpErrors] = useState<{
     fullName?: string;
     email?: string;
@@ -104,9 +105,10 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
     e.preventDefault();
     const email = resetEmail.trim();
     if (!EMAIL_PATTERN.test(email)) {
-      setSignInErrors({ email: 'أدخل بريدك الإلكتروني بشكل صحيح.' });
+      setResetError('أدخل بريدك الإلكتروني بشكل صحيح.');
       return;
     }
+    setResetError('');
     setBusy(true);
     try {
       const ok = await requestPasswordReset(email);
@@ -142,7 +144,7 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
     if (signUpRole === 'clinic_owner' && signUpClinicName.trim().length < 2)
       errors.clinicName = 'أدخل اسم المركز أو العيادة.';
     setSignUpErrors(errors);
-    if (errors.fullName || errors.email || errors.password || errors.confirmPassword) return;
+    if (Object.keys(errors).length > 0) return;
     setBusy(true);
     try {
       await signup(
@@ -224,17 +226,17 @@ export function Login({ demoMode = false }: { demoMode?: boolean }) {
                         value={resetEmail}
                         onChange={(e) => {
                           setResetEmail(e.target.value);
-                          if (signInErrors.email) setSignInErrors({});
+                          if (resetError) setResetError('');
                         }}
                         placeholder="you@example.com"
                         dir="ltr"
-                        aria-invalid={Boolean(signInErrors.email)}
-                        aria-describedby={signInErrors.email ? 'reset-email-error' : undefined}
+                        aria-invalid={Boolean(resetError)}
+                        aria-describedby={resetError ? 'reset-email-error' : undefined}
                       />
                     </div>
-                    {signInErrors.email && (
+                    {resetError && (
                       <small className="field-error" id="reset-email-error" role="alert">
-                        {signInErrors.email}
+                        {resetError}
                       </small>
                     )}
                   </Field>
