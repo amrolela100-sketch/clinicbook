@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 const HEALTHCHECK_TIMEOUT_MS = 2_000;
 const HEALTHCHECK_RPC = 'healthcheck';
-const HEALTHCHECK_SCHEMA = '20261111000012';
+const HEALTHCHECK_SCHEMA = '20270101000002';
 
 function isHealthyPayload(payload: unknown): boolean {
   return (
