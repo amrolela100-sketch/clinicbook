@@ -30,6 +30,14 @@ export async function POST(request: Request) {
     );
   }
 
+  const actorRateResponse = await limitHttpRequest(
+    request,
+    '/api/appointments:actor',
+    RATE_LIMIT_CONFIGS.appointments,
+    user.id,
+  );
+  if (actorRateResponse) return actorRateResponse;
+
   const body = await request.json().catch(() => null);
 
   if (!demoEnabled()) {
@@ -48,7 +56,9 @@ export async function POST(request: Request) {
               ? 401
               : result.code === 'NOT_FOUND'
                 ? 404
-                : 422,
+                : result.code === 'INTERNAL_ERROR'
+                  ? 500
+                  : 422,
     });
   }
 
@@ -64,6 +74,8 @@ export async function POST(request: Request) {
         ? 409
         : result.code === 'FORBIDDEN'
           ? 403
-          : 422,
+          : result.code === 'INTERNAL_ERROR'
+            ? 500
+            : 422,
   });
 }

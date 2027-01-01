@@ -36,9 +36,15 @@ export type Organization = {
   autoConfirm?: boolean;
   timezone: string;
 };
-export function slotsFor(doctorId: string, date: string, now: Date = new Date()) {
+export function slotsFor(
+  doctorId: string,
+  date: string,
+  now: Date = new Date(),
+  clinicId?: string,
+) {
   const d = get<Doctor>('doctor', doctorId);
   if (!d || !d.verified) return [];
+  if (clinicId && d.clinicId !== clinicId) return [];
   const org = get<Organization>('organization', d.organizationId);
   if (!isOrganizationPubliclyBookable(org, now)) return [];
   const day = new Date(`${date}T12:00:00Z`).getUTCDay();
@@ -71,11 +77,13 @@ export function createBooking(user: User, input: unknown): ActionResult<Appointm
   if (!d || !d.verified)
     return { success: false, code: 'VALIDATION_ERROR', error: 'الطبيب غير متاح.' };
   const patient = user.role === 'patient';
+  const isEncounterOwner = user.role === 'clinic_owner' && user.id === d.id;
   if (
     !patient &&
     !(
       user.organizationId === d.organizationId &&
       ((user.role === 'doctor' && user.id === d.id) ||
+        isEncounterOwner ||
         (user.role === 'receptionist' && user.clinicId === d.clinicId))
     )
   )
@@ -86,8 +94,9 @@ export function createBooking(user: User, input: unknown): ActionResult<Appointm
     };
   if (!patient && (!b.patientName || !b.phone))
     return { success: false, code: 'VALIDATION_ERROR', error: 'اسم المريض ورقم الهاتف مطلوبان.' };
-  const org = get<Organization>('organization', d.organizationId)!;
+  const org = get<Organization>('organization', d.organizationId);
   if (
+    !org ||
     !['active', 'trialing'].includes(org.subscriptionStatus) ||
     new Date(org.periodEnd) <= new Date()
   )
@@ -98,12 +107,23 @@ export function createBooking(user: User, input: unknown): ActionResult<Appointm
         expirePending();
         const now = new Date();
         const start = new Date(b.start).toISOString();
+        const slot = slotsFor(
+          d.id,
+          formatInTimeZone(new Date(start), org.timezone, 'yyyy-MM-dd'),
+          now,
+        ).find((s) => s.start === start);
+        if (!slot)
+          return {
+            success: false as const,
+            code: 'SLOT_TOO_SOON',
+            error: 'الفترة خارج الدوام أو لم تعد متاحة. اختر فترة أخرى.',
+          };
         if (
           appointments().some(
             (a) =>
               a.doctorId === d.id &&
               ['confirmed', 'pending', 'checked_in'].includes(a.status) &&
-              a.start <= start &&
+              a.start < slot.end &&
               a.end > start,
           )
         )
@@ -111,16 +131,6 @@ export function createBooking(user: User, input: unknown): ActionResult<Appointm
             success: false as const,
             code: 'SLOT_CONFLICT',
             error: 'حُجزت هذه الفترة للتو. اختر وقتاً آخر من الجدول المحدّث.',
-          };
-        const slot = slotsFor(
-          d.id,
-          formatInTimeZone(new Date(start), org.timezone, 'yyyy-MM-dd'),
-        ).find((s) => s.start === start);
-        if (!slot)
-          return {
-            success: false as const,
-            code: 'SLOT_TOO_SOON',
-            error: 'الفترة خارج الدوام أو لم تعد متاحة. اختر فترة أخرى.',
           };
         if (
           patient &&
@@ -151,6 +161,8 @@ export function createBooking(user: User, input: unknown): ActionResult<Appointm
             code: 'SLOT_TOO_SOON',
             error: 'اختر فترة أبعد لإتاحة مهلة تأكيد الحجز.',
           };
+        const normalizedVisitType =
+          patient && b.visitType === 'walk_in' ? 'first_visit' : b.visitType;
         const a: Appointment = {
           id: randomUUID(),
           organizationId: d.organizationId,
@@ -162,13 +174,13 @@ export function createBooking(user: User, input: unknown): ActionResult<Appointm
           start,
           end: slot.end,
           status: pending ? 'pending' : 'confirmed',
-          visitType: b.visitType,
+          visitType: normalizedVisitType,
           source: patient
             ? 'patient_portal'
-            : user.role === 'doctor'
+            : user.role === 'doctor' || isEncounterOwner
               ? 'doctor_direct'
               : 'reception_desk',
-          fee: b.visitType === 'follow_up' ? d.followUpFee : d.fee,
+          fee: normalizedVisitType === 'follow_up' ? d.followUpFee : d.fee,
           payment: 'unpaid',
           notes: b.notes,
           expiresAt,

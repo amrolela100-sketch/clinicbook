@@ -10,6 +10,55 @@ import {
   type RateLimitResult,
 } from './rate-limit';
 
+const redisClientCache = new Map<string, Redis>();
+const ratelimitCache = new Map<string, Ratelimit>();
+
+export function resetRateLimitClientsForTest(): void {
+  redisClientCache.clear();
+  ratelimitCache.clear();
+}
+
+function getOrCreateLimiter(
+  url: string,
+  token: string,
+  environment: string,
+  scope: string,
+  config: RateLimitConfig,
+): Ratelimit {
+  const tokenHash = createHmac('sha256', 'clinicbook-redis-cache').update(token).digest('hex');
+  const redisKey = `${url}|${tokenHash}`;
+  let redis = redisClientCache.get(redisKey);
+  if (!redis) {
+    redis = new Redis({
+      url,
+      token,
+      cache: 'no-store',
+      retry: false,
+      enableAutoPipelining: false,
+      signal: () => AbortSignal.timeout(2000),
+    });
+    redisClientCache.set(redisKey, redis);
+  }
+
+  const limiterKey = `${redisKey}|${environment}|${scope}|${config.limit}|${config.windowMs}`;
+  let limiter = ratelimitCache.get(limiterKey);
+  if (!limiter) {
+    const interval: Duration = `${Math.max(1, Math.ceil(config.windowMs / config.limit))} ms`;
+    limiter = new Ratelimit({
+      redis,
+      prefix: `clinicbook:rate:${environment}:${scope}:${config.limit}:${config.windowMs}`,
+      limiter: Ratelimit.tokenBucket(1, interval, config.limit),
+      analytics: false,
+      ephemeralCache: false,
+      // The SDK's default timeout is fail-open. Disable it; transport aborts
+      // become 503s below and must never fall back to a local counter.
+      timeout: 0,
+    });
+    ratelimitCache.set(limiterKey, limiter);
+  }
+  return limiter;
+}
+
 async function checkSharedLimit(
   scope: string,
   config: RateLimitConfig,
@@ -35,26 +84,8 @@ async function checkSharedLimit(
     throw new Error('Invalid rate limit policy');
   }
 
-  const redis = new Redis({
-    url,
-    token,
-    cache: 'no-store',
-    retry: false,
-    enableAutoPipelining: false,
-    signal: () => AbortSignal.timeout(2000),
-  });
-  const interval: Duration = `${Math.max(1, Math.ceil(config.windowMs / config.limit))} ms`;
   const environment = process.env.VERCEL_ENV === 'preview' ? 'preview' : 'production';
-  const limiter = new Ratelimit({
-    redis,
-    prefix: `clinicbook:rate:${environment}:${scope}:${config.limit}:${config.windowMs}`,
-    limiter: Ratelimit.tokenBucket(1, interval, config.limit),
-    analytics: false,
-    ephemeralCache: false,
-    // The SDK's default timeout is fail-open. Disable it; transport aborts
-    // become 503s below and must never fall back to a local counter.
-    timeout: 0,
-  });
+  const limiter = getOrCreateLimiter(url, token, environment, scope, config);
   const identifier = createHmac('sha256', secret).update(`${scope}:${identity}`).digest('hex');
   const result = await limiter.limit(identifier);
   if (

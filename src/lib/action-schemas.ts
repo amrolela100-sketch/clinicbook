@@ -1,17 +1,17 @@
 import { z } from 'zod';
+import { isValidCalendarDate } from './domain/locale';
 
 /**
  * Payload schemas for the `/api/actions` endpoint.
  *
  * Two backends execute the same actions: the SQLite demo path in
- * `src/app/api/actions/route.ts` and the Supabase path in
- * `src/lib/services/supabase-actions-service.ts`. Each used to carry its own
- * copy of every schema, and the copies drifted - the medical record defaults
- * and the schedule `clinicId` existed on one side only, and the booking
- * timestamp shape was accepted by one and rejected by the other. One
- * definition per action, imported by both, is what keeps that from recurring.
+ * `src/lib/services/demo-actions-service.ts` and the Supabase path in
+ * `src/lib/services/supabase-actions-service.ts`. One definition per action,
+ * imported by both, prevents schema drift across backends.
  */
 const text = z.string().trim().min(2).max(150);
+const normalizedEmail = z.string().trim().toLowerCase().email().max(254);
+const safeFee = z.number().finite().min(0).max(1_000_000);
 
 export const transitionSchema = z.object({
   id: text,
@@ -38,7 +38,11 @@ export const medicalSchema = z.object({
     )
     .max(20)
     .default([]),
-  followUp: z.string().default(''),
+  followUp: z
+    .string()
+    .trim()
+    .default('')
+    .refine((v) => v === '' || isValidCalendarDate(v), 'تاريخ المتابعة غير صالح'),
   visible: z.boolean().default(true),
 });
 
@@ -76,10 +80,10 @@ export const exceptionSchema = z.object({
 
 export const teamSchema = z.object({
   name: text,
-  email: z.string().email(),
+  email: normalizedEmail,
   role: z.enum(['doctor', 'receptionist']),
   specialty: text,
-  fee: z.number().min(0).max(10000),
+  fee: safeFee,
   license: z.string().max(100).default(''),
   clinicId: z.string().optional(),
 });
@@ -93,8 +97,8 @@ export const branchSchema = z.object({
 
 export const doctorFeeSchema = z.object({
   id: text,
-  fee: z.number().min(0),
-  followUpFee: z.number().min(0),
+  fee: safeFee,
+  followUpFee: safeFee,
 });
 
 export const settingsSchema = z.object({
@@ -144,7 +148,7 @@ const onboardingFields = {
   district: text,
   phone: z.string().min(7).max(25),
   doctorName: text,
-  email: z.string().email(),
+  email: normalizedEmail,
   license: text,
   specialty: z.string().trim().min(2).max(60).optional(),
   address: z.string().trim().min(2).max(200).optional(),

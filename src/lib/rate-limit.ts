@@ -109,11 +109,19 @@ function normalizeValidIp(candidate: string | undefined | null): string | null {
  */
 export function getClientIp(request: Request): string {
   if (process.env.VERCEL === '1') {
-    return (
-      normalizeValidIp(
-        request.headers.get('x-vercel-forwarded-for') ?? request.headers.get('x-forwarded-for'),
-      ) ?? '127.0.0.1'
-    );
+    const vercelHeader = request.headers.get('x-vercel-forwarded-for');
+    if (vercelHeader && vercelHeader.length <= 4096) {
+      const firstHop = vercelHeader.split(',')[0];
+      const normalized = normalizeValidIp(firstHop);
+      if (normalized) return normalized;
+    }
+    const xff = request.headers.get('x-forwarded-for');
+    if (xff && xff.length <= 4096) {
+      const firstHop = xff.split(',')[0];
+      const normalized = normalizeValidIp(firstHop);
+      if (normalized) return normalized;
+    }
+    return '127.0.0.1';
   }
   const configuredHops = Number(process.env.TRUSTED_PROXY_HOPS ?? '0');
   const forwarded = request.headers.get('x-forwarded-for');
@@ -123,9 +131,10 @@ export function getClientIp(request: Request): string {
     forwarded &&
     forwarded.length <= 4096
   ) {
-    const hops = forwarded.split(',').map(normalizeValidIp);
-    if (hops.length >= configuredHops && hops.every((hop) => hop !== null)) {
-      return hops[hops.length - configuredHops]!;
+    const rawHops = forwarded.split(',');
+    if (rawHops.length >= configuredHops) {
+      const selected = normalizeValidIp(rawHops[rawHops.length - configuredHops]);
+      if (selected) return selected;
     }
   }
   return '127.0.0.1';

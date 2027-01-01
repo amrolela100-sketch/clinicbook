@@ -2,7 +2,7 @@ import 'server-only';
 import { createSupabaseServer } from '../supabase/server';
 import { currentUser } from '../auth/session';
 import type { AppData } from '@/components/app-provider';
-import type { Doctor, Appointment, Status, MedicalRecord, Shift, User, Role } from '../types';
+import type { Doctor, Appointment, MedicalRecord, Shift, User } from '../types';
 import type { Organization } from './booking-service';
 import type {
   PublicDoctorDirectoryRow,
@@ -13,116 +13,34 @@ import type {
   PublicReviewRpcRow,
   SuperAdminDashboardSnapshot,
 } from '../supabase/database.types';
+import {
+  mapBillingRequestRow,
+  mapBranchRow,
+  mapDoctorRow,
+  mapMedicalRecordRow,
+  mapNotificationRow,
+  mapOrganizationRow,
+  mapPatientAppointmentRow,
+  mapReviewRow,
+  mapTeamMemberRow,
+  mapTenantAppointmentRow,
+  toArray,
+  type RawAppointment,
+  type RawAvailability,
+  type RawBranchRow,
+  type RawMedicalRecord,
+  type RawNotification,
+  type RawReference,
+} from './supabase-mappers';
 
-interface RawAvailability {
-  id: string;
-  doctor_id: string;
-  clinic_id: string;
-  day_of_week: number;
-  start_time: string;
-  end_time: string;
-  slot_duration_minutes: number;
-}
-
-interface RawReference {
-  id: string;
-  name_ar: string;
-  name_en: string;
-}
-
-interface RawAppointment {
-  id: string;
-  patient_id: string;
-  doctor_id: string;
-  clinic_id: string;
-  organization_id: string;
-  start_at: string;
-  end_at: string;
-  status: Status;
-  visit_type: string;
-  payment_status: string;
-  fee_amount?: number | null;
-  expires_at: string | null;
-  cancel_reason: string | null;
-  created_at: string;
-}
-
-interface RawOrgSubscription {
-  tier?: string;
-  status?: string;
-  current_period_end?: string;
-}
-
-interface RawOrgClinic {
-  id: string;
-  name: string;
-  district: string;
-  address: string;
-  phone: string;
-  timezone: string;
-  cancel_window_hours: number;
-  min_lead_minutes: number;
-}
-
-interface RawBranchRow {
-  id: string;
-  organization_id: string;
-  name: string;
-  district: string;
-  phone: string;
-  cities?: { name_ar?: string } | Array<{ name_ar?: string }> | null;
-}
-
-function toArray<T>(value: unknown): T[] {
-  return Array.isArray(value) ? (value as T[]) : [];
-}
-
-function mapDoctorRow(
-  d: PublicDoctorDirectoryRow | TenantDoctorDirectoryRow,
-  verifiedOverride?: boolean,
-): Doctor {
-  const verified =
-    verifiedOverride ?? ('verification_status' in d ? d.verification_status === 'approved' : true);
-  return {
-    id: d.id,
-    name: d.full_name || 'طبيب معتمد',
-    specialty: d.specialty_name ?? 'الطب العام',
-    organizationId: d.organization_id || d.id,
-    clinicId: d.clinic_id ?? '',
-    clinic: d.clinic_name ?? 'العيادة الطبية',
-    city: d.city_name ?? 'دمشق',
-    district: d.district ?? 'وسط المدينة',
-    // Missing means missing: a doctor without a fee, a rating or a stated
-    // experience gets 0 here, and the UI hides a zero rather than showing an
-    // invented number. 0 is the absence marker, never a plausible-looking value.
-    fee:
-      d.consultation_fee === null || d.consultation_fee === undefined
-        ? 0
-        : Number(d.consultation_fee),
-    followUpFee:
-      d.follow_up_fee === null || d.follow_up_fee === undefined ? 0 : Number(d.follow_up_fee),
-    rating: d.rating_avg === null || d.rating_avg === undefined ? 0 : Number(d.rating_avg),
-    reviews:
-      d.reviews_count === null || d.reviews_count === undefined ? 0 : Number(d.reviews_count),
-    experience:
-      d.years_of_experience === null || d.years_of_experience === undefined
-        ? 0
-        : Number(d.years_of_experience),
-    bio: d.bio_ar ?? '',
-    color: '#e1eeeb',
-    image: d.avatar_url ?? 'doctor-1.jpg',
-    verified,
-    license: d.license_number ?? '',
-    bookingHorizonDays: Number(d.booking_horizon_days ?? 30),
-    cancelHours: Number(d.cancel_window_hours ?? 2),
-  };
-}
+const DEFAULT_ROW_LIMIT = 500;
+const NOTIFICATIONS_LIMIT = 100;
 
 export async function fetchSupabaseAppData(preResolvedUser?: User | null): Promise<AppData> {
   const client = await createSupabaseServer();
   const user = preResolvedUser !== undefined ? preResolvedUser : await currentUser();
 
-  // 1. Execute independent public & directory reads in parallel (REM-01)
+  // 1. Execute independent public & directory reads in parallel
   const [
     { data: rawRpcDoctors, error: rpcDocsError },
     { data: rawCities, error: citiesError },
@@ -131,11 +49,12 @@ export async function fetchSupabaseAppData(preResolvedUser?: User | null): Promi
     { data: rawRpcReviews, error: reviewsError },
   ] = await Promise.all([
     client.rpc('public_doctor_directory'),
-    client.from('cities').select('id, name_ar, name_en'),
-    client.from('specialties').select('id, name_ar, name_en'),
+    client.from('cities').select('id, name_ar, name_en').limit(200),
+    client.from('specialties').select('id, name_ar, name_en').limit(200),
     client
       .from('availability')
-      .select('id, doctor_id, clinic_id, day_of_week, start_time, end_time, slot_duration_minutes'),
+      .select('id, doctor_id, clinic_id, day_of_week, start_time, end_time, slot_duration_minutes')
+      .limit(DEFAULT_ROW_LIMIT),
     client.rpc('public_reviews'),
   ]);
 
@@ -177,25 +96,12 @@ export async function fetchSupabaseAppData(preResolvedUser?: User | null): Promi
     });
   }
 
-  const reviews = toArray<PublicReviewRpcRow>(rawRpcReviews).map((rv) => ({
-    appointmentId: rv.appointment_id,
-    doctorId: rv.doctor_id,
-    rating: rv.rating,
-    comment: rv.comment ?? '',
-    name: rv.display_name || 'مريض',
-  }));
+  const reviews = toArray<PublicReviewRpcRow>(rawRpcReviews).map(mapReviewRow);
 
   // 2. Organization & Staff Scoped Queries (parallelized, strictly zero service-role)
   let organization: Organization | null = null;
   let team: User[] = [];
-  let branches: {
-    id: string;
-    organizationId: string;
-    name: string;
-    city: string;
-    district: string;
-    phone: string;
-  }[] = [];
+  let branches: ReturnType<typeof mapBranchRow>[] = [];
   let exceptions: {
     id: string;
     doctorId: string;
@@ -204,7 +110,7 @@ export async function fetchSupabaseAppData(preResolvedUser?: User | null): Promi
     reason: string;
     affected: number;
   }[] = [];
-  let billingRequests: { id: string; tier: string; status: string; createdAt: string }[] = [];
+  let billingRequests: ReturnType<typeof mapBillingRequestRow>[] = [];
 
   if (user?.organizationId) {
     const [
@@ -225,11 +131,16 @@ export async function fetchSupabaseAppData(preResolvedUser?: User | null): Promi
       client
         .from('clinics')
         .select('id, organization_id, name, district, phone, cities(name_ar)')
-        .eq('organization_id', user.organizationId),
+        .eq('organization_id', user.organizationId)
+        .limit(100),
       client.rpc('team_directory', { p_org: user.organizationId }),
       client.rpc('tenant_doctors_directory', { p_org: user.organizationId }),
       client.rpc('tenant_billing_requests', { p_org: user.organizationId }),
-      client.from('availability_exceptions').select('id, doctor_id, start_at, end_at, reason'),
+      client
+        .from('availability_exceptions')
+        .select('id, doctor_id, start_at, end_at, reason')
+        .order('start_at', { ascending: false })
+        .limit(DEFAULT_ROW_LIMIT),
     ]);
 
     const tenantDirectoryError = [
@@ -253,67 +164,24 @@ export async function fetchSupabaseAppData(preResolvedUser?: User | null): Promi
     }
 
     if (orgRow) {
-      const subs = toArray<RawOrgSubscription>((orgRow as Record<string, unknown>).subscriptions);
-      const cls = toArray<RawOrgClinic>((orgRow as Record<string, unknown>).clinics);
-      const sub = subs[0];
-      const cl = cls[0];
-      // An organization with no subscription row is not a paying clinic: it reads
-      // as unverified and unsubscribed (which keeps it out of public booking)
-      // instead of being dressed up as an approved Clinic Pro account.
-      organization = {
-        id: orgRow.id,
-        name: orgRow.name,
-        city: '',
-        district: cl?.district ?? '',
-        phone: cl?.phone ?? '',
-        license: orgRow.tax_or_license_number ?? '',
-        tier: (sub?.tier as 'solo_starter' | 'clinic_pro' | 'enterprise') ?? 'solo_starter',
-        status: (orgRow.verification_status as 'approved' | 'pending' | 'rejected') ?? 'pending',
-        subscriptionStatus:
-          (sub?.status as 'active' | 'trialing' | 'past_due' | 'canceled') ?? 'canceled',
-        periodEnd: sub?.current_period_end ?? new Date(0).toISOString(),
-        cancelHours: cl?.cancel_window_hours ?? 2,
-        leadMinutes: cl?.min_lead_minutes ?? 60,
-        pendingHours: 12,
-        expiryMinutes: 60,
-        timezone: cl?.timezone ?? 'Asia/Damascus',
-      };
+      organization = mapOrganizationRow(orgRow as Parameters<typeof mapOrganizationRow>[0]);
     }
 
-    branches = toArray<RawBranchRow>(rawBranches).map((b) => {
-      const cityName = Array.isArray(b.cities) ? b.cities[0]?.name_ar : b.cities?.name_ar;
-      return {
-        id: b.id,
-        organizationId: b.organization_id,
-        name: b.name,
-        city: cityName ?? 'دمشق',
-        district: b.district,
-        phone: b.phone,
-      };
-    });
+    branches = toArray<RawBranchRow>(rawBranches).map(mapBranchRow);
 
     if (organization && branches[0]?.city) {
       organization.city = branches[0].city;
     }
 
     if (rawTeamMembers) {
-      team = toArray<TenantTeamMemberRpcRow>(rawTeamMembers).map((m) => ({
-        id: m.id,
-        name: m.full_name || 'عضو الفريق',
-        email: m.email || '',
-        role: (m.member_role === 'owner' ? 'clinic_owner' : m.member_role) as Role,
-        organizationId: user.organizationId,
-        clinicId: m.clinic_id ?? undefined,
-      }));
+      team = toArray<TenantTeamMemberRpcRow>(rawTeamMembers).map((m) =>
+        mapTeamMemberRow(m, user.organizationId),
+      );
     }
 
     if (rawBillingRequests) {
-      billingRequests = toArray<TenantBillingRequestRpcRow>(rawBillingRequests).map((r) => ({
-        id: r.id,
-        tier: r.tier,
-        status: r.status,
-        createdAt: r.created_at,
-      }));
+      billingRequests =
+        toArray<TenantBillingRequestRpcRow>(rawBillingRequests).map(mapBillingRequestRow);
     }
 
     if (rawEx) {
@@ -331,7 +199,13 @@ export async function fetchSupabaseAppData(preResolvedUser?: User | null): Promi
   const doctors: Doctor[] = Array.from(doctorMap.values()).map((d) => {
     if (organization && d.organizationId === organization.id) {
       const horizon =
-        organization.tier === 'enterprise' ? 180 : organization.tier === 'clinic_pro' ? 90 : 30;
+        (d.bookingHorizonDays ?? 0) > 0
+          ? (d.bookingHorizonDays ?? 30)
+          : organization.tier === 'enterprise'
+            ? 180
+            : organization.tier === 'clinic_pro'
+              ? 90
+              : 30;
       return {
         ...d,
         bookingHorizonDays: horizon,
@@ -344,30 +218,38 @@ export async function fetchSupabaseAppData(preResolvedUser?: User | null): Promi
   // 3. Appointments, Clinical Records, Notifications & Super-Admin Governance Console
   let appointments: Appointment[] = [];
   let records: MedicalRecord[] = [];
-  let notifications: {
-    id: string;
-    title: string;
-    body: string;
-    read: boolean;
-    createdAt: string;
-  }[] = [];
+  let notifications: ReturnType<typeof mapNotificationRow>[] = [];
   let admin: AppData['admin'] = null;
 
   if (user) {
     const notificationsPromise = client
       .from('notifications')
       .select('id, title, body, is_read, created_at')
-      .eq('user_id', user.id);
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(NOTIFICATIONS_LIMIT);
 
+    // Solo clinic owners are also the attending doctor on their own encounters.
     const recordsPromise =
       user.role === 'patient'
         ? client
             .from('medical_records')
-            .select('*')
+            .select(
+              'appointment_id, diagnosis, chief_complaint, doctor_notes, prescription_items, follow_up_recommended_date, is_visible_to_patient',
+            )
             .eq('patient_id', user.id)
             .eq('is_visible_to_patient', true)
-        : user.role === 'doctor'
-          ? client.from('medical_records').select('*').eq('doctor_id', user.id)
+            .order('created_at', { ascending: false })
+            .limit(DEFAULT_ROW_LIMIT)
+        : user.role === 'doctor' || (user.role === 'clinic_owner' && doctorMap.has(user.id))
+          ? client
+              .from('medical_records')
+              .select(
+                'appointment_id, diagnosis, chief_complaint, doctor_notes, prescription_items, follow_up_recommended_date, is_visible_to_patient',
+              )
+              .eq('doctor_id', user.id)
+              .order('created_at', { ascending: false })
+              .limit(DEFAULT_ROW_LIMIT)
           : Promise.resolve({ data: null, error: null });
 
     const adminPromise =
@@ -383,9 +265,12 @@ export async function fetchSupabaseAppData(preResolvedUser?: User | null): Promi
       ] = await Promise.all([
         client
           .from('appointments')
-          .select('*')
+          .select(
+            'id, patient_id, doctor_id, clinic_id, organization_id, start_at, end_at, status, visit_type, payment_status, fee_amount, expires_at, cancel_reason, created_at',
+          )
           .eq('patient_id', user.id)
-          .order('start_at', { ascending: true }),
+          .order('start_at', { ascending: false })
+          .limit(DEFAULT_ROW_LIMIT),
         recordsPromise,
         notificationsPromise,
       ]);
@@ -399,53 +284,16 @@ export async function fetchSupabaseAppData(preResolvedUser?: User | null): Promi
         );
       }
 
-      appointments = toArray<RawAppointment>(rawPatientAppts).map((a) => {
-        const doc = doctors.find((d) => d.id === a.doctor_id);
-        return {
-          id: a.id,
-          organizationId: a.organization_id || a.clinic_id,
-          clinicId: a.clinic_id,
-          doctorId: a.doctor_id,
-          patientId: a.patient_id,
-          patientName: user.name,
-          phone: '',
-          start: a.start_at,
-          end: a.end_at,
-          status: a.status,
-          visitType: a.visit_type,
-          source: 'patient_portal',
-          fee:
-            a.fee_amount !== null && a.fee_amount !== undefined
-              ? Number(a.fee_amount)
-              : (doc?.fee ?? 0),
-          payment:
-            (a.payment_status as 'unpaid' | 'paid_cash' | 'paid_online' | 'refunded') || 'unpaid',
-          expiresAt: a.expires_at ?? undefined,
-          reason: a.cancel_reason ?? undefined,
-          createdAt: a.created_at,
-        };
-      });
+      appointments = toArray<RawAppointment>(rawPatientAppts).map((a) =>
+        mapPatientAppointmentRow(a, user.name, doctors),
+      );
 
       if (rawMed) {
-        records = rawMed.map((r) => ({
-          appointmentId: r.appointment_id,
-          diagnosis: r.diagnosis,
-          complaint: r.chief_complaint ?? '',
-          notes: r.doctor_notes ?? '',
-          medications: r.prescription_items ?? [],
-          followUp: r.follow_up_recommended_date ?? '',
-          visible: r.is_visible_to_patient ?? true,
-        }));
+        records = toArray<RawMedicalRecord>(rawMed).map(mapMedicalRecordRow);
       }
 
       if (rawNotifs) {
-        notifications = rawNotifs.map((n) => ({
-          id: n.id,
-          title: n.title,
-          body: n.body,
-          read: n.is_read,
-          createdAt: n.created_at,
-        }));
+        notifications = toArray<RawNotification>(rawNotifs).map(mapNotificationRow);
       }
     } else if (user.organizationId) {
       const [
@@ -465,38 +313,23 @@ export async function fetchSupabaseAppData(preResolvedUser?: User | null): Promi
         );
       }
 
+      // Never silently mask authorization failures behind a direct table fallback.
+      if (tenantErr?.code === '42501') {
+        throw new Error(`TENANT_APPOINTMENTS_FORBIDDEN: ${tenantErr.message || 'forbidden'}`);
+      }
+
       if (!tenantErr && rawTenantAppts) {
-        appointments = toArray<TenantAppointmentRpcRow>(rawTenantAppts).map((a) => {
-          const doc = doctors.find((d) => d.id === a.doctor_id);
-          return {
-            id: a.id,
-            organizationId: a.organization_id,
-            clinicId: a.clinic_id,
-            doctorId: a.doctor_id,
-            patientId: a.patient_id ?? undefined,
-            patientName: a.patient_name || 'مريض',
-            phone: a.patient_phone || '',
-            start: a.start_at,
-            end: a.end_at,
-            status: a.status,
-            visitType: a.visit_type,
-            source: a.booking_source || 'reception_desk',
-            fee:
-              a.fee_amount !== null && a.fee_amount !== undefined
-                ? Number(a.fee_amount)
-                : (doc?.fee ?? 0),
-            payment:
-              (a.payment_status as 'unpaid' | 'paid_cash' | 'paid_online' | 'refunded') || 'unpaid',
-            expiresAt: a.expires_at ?? undefined,
-            reason: a.cancel_reason ?? undefined,
-            createdAt: a.created_at,
-          };
-        });
+        appointments = toArray<TenantAppointmentRpcRow>(rawTenantAppts).map((a) =>
+          mapTenantAppointmentRow(a, doctors),
+        );
       } else {
         const { data: rawStaffDirect, error: directAppointmentsError } = await client
           .from('appointments')
-          .select('*')
-          .order('start_at', { ascending: true });
+          .select(
+            'id, patient_id, doctor_id, clinic_id, organization_id, start_at, end_at, status, visit_type, payment_status, fee_amount, expires_at, cancel_reason, created_at',
+          )
+          .order('start_at', { ascending: false })
+          .limit(DEFAULT_ROW_LIMIT);
 
         if (directAppointmentsError) {
           throw new Error(
@@ -533,25 +366,11 @@ export async function fetchSupabaseAppData(preResolvedUser?: User | null): Promi
       }
 
       if (rawMed) {
-        records = rawMed.map((r) => ({
-          appointmentId: r.appointment_id,
-          diagnosis: r.diagnosis,
-          complaint: r.chief_complaint ?? '',
-          notes: r.doctor_notes ?? '',
-          medications: r.prescription_items ?? [],
-          followUp: r.follow_up_recommended_date ?? '',
-          visible: r.is_visible_to_patient ?? true,
-        }));
+        records = toArray<RawMedicalRecord>(rawMed).map(mapMedicalRecordRow);
       }
 
       if (rawNotifs) {
-        notifications = rawNotifs.map((n) => ({
-          id: n.id,
-          title: n.title,
-          body: n.body,
-          read: n.is_read,
-          createdAt: n.created_at,
-        }));
+        notifications = toArray<RawNotification>(rawNotifs).map(mapNotificationRow);
       }
     } else {
       const [{ data: rawNotifs, error: notificationsError }, { data: rawAdmin, error: adminErr }] =
@@ -565,13 +384,7 @@ export async function fetchSupabaseAppData(preResolvedUser?: User | null): Promi
       }
 
       if (rawNotifs) {
-        notifications = rawNotifs.map((n) => ({
-          id: n.id,
-          title: n.title,
-          body: n.body,
-          read: n.is_read,
-          createdAt: n.created_at,
-        }));
+        notifications = toArray<RawNotification>(rawNotifs).map(mapNotificationRow);
       }
 
       if (user.role === 'super_admin' && rawAdmin && typeof rawAdmin === 'object') {
